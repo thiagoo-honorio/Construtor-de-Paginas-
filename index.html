@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-build="911a416bdac0">
+<html lang="pt-BR" data-build="9644be63582c">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -3744,7 +3744,7 @@ body.apb-lock { overflow: hidden !important; }
             campo('Cor de fundo', 'temaFundo', pg.tema.fundo, { tipo: 'color', semCores: true }) +
             campo('Cor do texto', 'temaTexto', pg.tema.texto, { tipo: 'color', semCores: true }) +
             campo('Fonte', 'temaFonte', pg.tema.fonte, { tipo: 'select', opcoes: fontes }) +
-            campo('Largura do conteúdo', 'temaLargura', pg.tema.largura, { tipo: 'range', min: 640, max: 1400, step: 20, sufixo: ' px' }) +
+            campo('Largura do conteúdo (prévia)', 'temaLargura', pg.tema.largura, { tipo: 'range', min: 640, max: 1400, step: 20, sufixo: ' px', hint: 'Vale para a prévia no editor. O HTML exportado ocupa toda a largura da janela.' }) +
             '<div class="apb-divider"></div>' +
             '<div class="apb-insp-head">Busca e compartilhamento</div>' +
             campo('Título para buscadores', 'seoTitulo', pg.seo.titulo, { placeholder: pg.nome, hint: 'Se ficar vazio, o nome da página é usado.' }) +
@@ -5773,7 +5773,8 @@ body.apb-lock { overflow: hidden !important; }
 
     function cssExportacao(pg) {
         const fonte = FONTES[fonteValida(pg.tema.fonte)].stack;
-        return ':root{--primary:' + pg.tema.primaria + ';--bg:' + pg.tema.fundo + ';--fg:' + pg.tema.texto + ';--soft:' + corRgba(pg.tema.primaria, 0.09) + ';--etapas-fg:' + (fundoEscuro(pg.tema.primaria) ? '#ffffff' : '#0f172a') + ';--etapas-badge:' + (fundoEscuro(pg.tema.primaria) ? 'rgba(255,255,255,.22)' : 'rgba(15,23,42,.14)') + ';--max:' + pg.tema.largura + 'px}' +
+        // Na exportação a página ocupa toda a largura da janela; a prévia do editor mantém a largura configurada.
+        return ':root{--primary:' + pg.tema.primaria + ';--bg:' + pg.tema.fundo + ';--fg:' + pg.tema.texto + ';--soft:' + corRgba(pg.tema.primaria, 0.09) + ';--etapas-fg:' + (fundoEscuro(pg.tema.primaria) ? '#ffffff' : '#0f172a') + ';--etapas-badge:' + (fundoEscuro(pg.tema.primaria) ? 'rgba(255,255,255,.22)' : 'rgba(15,23,42,.14)') + ';--max:100%}' +
             '*{box-sizing:border-box}' +
             'html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}' +
             'body{margin:0;background:var(--bg);color:var(--fg);font-family:' + fonte + ';line-height:1.65;-webkit-font-smoothing:antialiased}' +
