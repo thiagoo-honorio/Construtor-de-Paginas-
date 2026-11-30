@@ -9,7 +9,7 @@
     const LS_KEY = 'utfpr_page_builder_v1';
     const LS_BACKUP = 'utfpr_page_builder_v1_backup';
     const MAX_HISTORICO = 60;
-    const LIMITES = { paginas: 50, secoes: 60, blocos: 200, itensEtapas: 12, html: 60000, texto: 6000, imagem: 4 * 1024 * 1024 };
+    const LIMITES = { paginas: 50, secoes: 60, blocos: 200, itensEtapas: 12, itensAtores: 12, html: 60000, texto: 6000, imagem: 4 * 1024 * 1024 };
 
     const FONTES = {
         'Open Sans': { stack: "'Open Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif", google: 'Open+Sans:wght@400;600;700;800' },
@@ -31,6 +31,7 @@
         imagem: 'Imagem',
         video: 'Vídeo',
         etapas: 'Etapas',
+        atores: 'Atores e jornada',
         link: 'Link / botão',
         lista: 'Lista',
         citacao: 'Citação',
@@ -54,6 +55,7 @@
     let refazerPilha = [];
     let imagemAlvoId = null;
     let imagemAlvoLado = false;
+    let imagemAlvoAtor = null;
     let imagemUrlSemSrcNoFoco = false;
     let imagemLadoUrlSemSrcNoFoco = false;
     let modalResolver = null;
@@ -171,6 +173,84 @@
             else if (alinhamento === 'right') bloco += ';margin-left:auto;margin-right:0';
         }
         return { lista: lista, bloco: bloco, compacta: altura < 80 };
+    }
+
+    // Atores: cor própria opcional (vazia = cor principal do tema) com contraste automático.
+    function estilosAtor(item) {
+        if (!item || !item.cor) return '';
+        const escura = fundoEscuro(item.cor);
+        return '--ator-cor:' + item.cor + ';--ator-fg:' + (escura ? '#ffffff' : '#0f172a') +
+            ';--ator-soft:' + corRgba(item.cor, 0.08) + ';';
+    }
+
+    // Link opcional do ator. Mesmo HTML na prévia e na exportação.
+    function linkAtorHTML(item, canvas) {
+        const href = urlSegura(item && item.url);
+        if (!href) return '';
+        const externo = /^https?:\/\//i.test(href);
+        const alvo = externo ? ' target="_blank" rel="noopener noreferrer"' : '';
+        const classe = canvas ? 'apb-ator-link' : 'blk-ator-link';
+        return '<a class="' + classe + '" href="' + esc(href) + '"' + alvo + '>' +
+            esc((item && item.textoLink) || 'Saiba mais') + '</a>';
+    }
+
+    function idLightboxAtor(item, blocoId) {
+        return 'ampliar-ator-' + String(blocoId || '').replace(/[^a-zA-Z0-9_-]/g, '') + '-' +
+            String((item && item.id) || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    }
+
+    // Miniatura recolhida: mesma imagem da jornada, clicável no exportado via lightbox :target.
+    function atorPreviewHTML(item, canvas, blocoId) {
+        const src = urlImagemSegura(item && item.imagem);
+        if (!src) return '';
+        const legenda = item && item.legenda ? esc(item.legenda) : '';
+        const img = '<img src="' + esc(src) + '" alt="' + (legenda || 'Prévia da jornada do ator') + '" loading="lazy">';
+        const rotulo = '<span>Clique na imagem para ampliar</span>';
+        if (canvas) {
+            return '<span class="apb-ator-preview" title="Clique para ampliar a jornada">' + img + rotulo + '</span>';
+        }
+        return '<a class="blk-ator-preview" href="#' + idLightboxAtor(item, blocoId) + '" aria-label="Ampliar a jornada">' + img + rotulo + '</a>';
+    }
+
+    // Miniatura da jornada dentro do conteúdo: no canvas é só visual; na exportação abre o lightbox.
+    function atorJornadaHTML(item, canvas, blocoId) {
+        const src = urlImagemSegura(item && item.imagem);
+        if (!src) return '';
+        const legenda = item.legenda ? esc(item.legenda) : '';
+        const img = '<img src="' + esc(src) + '" alt="' + (legenda || 'Jornada do ator') + '" loading="lazy">';
+        if (canvas) {
+            return '<figure class="apb-ator-jornada">' + img +
+                (legenda ? '<figcaption>' + legenda + '</figcaption>' : '') +
+                '<span class="apb-ator-ampliar">Clique na imagem para ampliar</span></figure>';
+        }
+        return '<figure class="blk-ator-jornada">' +
+            '<a class="blk-ator-ampliar" href="#' + idLightboxAtor(item, blocoId) + '" aria-label="Ampliar a jornada">' + img +
+            '<span>Clique na imagem para ampliar</span></a>' +
+            (legenda ? '<figcaption>' + legenda + '</figcaption>' : '') + '</figure>';
+    }
+
+    function atorLightboxHTML(item, blocoId) {
+        const src = urlImagemSegura(item && item.imagem);
+        if (!src) return '';
+        return '<div class="img-lightbox" id="' + idLightboxAtor(item, blocoId) + '" role="dialog" aria-label="Jornada ampliada">' +
+            '<a class="img-lightbox-fechar" href="#" aria-label="Fechar imagem ampliada">×</a>' +
+            '<img src="' + esc(src) + '" alt="' + esc(item.legenda || 'Jornada do ator') + '">' +
+            (item.legenda ? '<p class="img-lightbox-legenda">' + esc(item.legenda) + '</p>' : '') +
+            '</div>';
+    }
+
+    // Cabeçalho do cartão: <details> nativo, com [+]/[-] trocados por CSS (sem script).
+    function atorSumarioHTML(titulo, canvas, item, blocoId) {
+        const p = canvas ? 'apb-ator' : 'blk-ator';
+        const cartao = canvas ? 'apb-ator-cartao' : 'blk-ator-card';
+        return '<summary class="' + p + '-sum">' +
+            '<strong class="' + cartao + '">' + esc(titulo) + '</strong>' +
+            '<span class="' + p + '-toggle" aria-hidden="true">' +
+            '<span class="' + p + '-sinal ' + p + '-sinal--mais">[+]</span>' +
+            '<span class="' + p + '-sinal ' + p + '-sinal--menos">[-]</span>' +
+            '</span>' +
+            atorPreviewHTML(item, canvas, blocoId) +
+            '</summary>';
     }
 
     function fonteValida(nome) {
@@ -307,6 +387,8 @@
                 largura: 100,
                 alinhamento: 'left'
             },
+            // Começa vazio: os atores são adicionados pelo painel.
+            atores: { itens: [] },
             link: { texto: 'Saiba mais', href: '', novaAba: true, estilo: 'botao', alinhamento: 'left', btnTamanho: 'medio', btnFundo: '', btnTexto: '' },
             lista: { html: '<ul><li>Primeiro item</li><li>Segundo item</li></ul>', alinhamento: 'left' },
             citacao: { html: '<p>Uma ideia que merece destaque.</p>', autor: '', alinhamento: 'left' },
@@ -596,6 +678,21 @@
             b.larguraEtapa = Math.min(320, Math.max(120, parseInt(bruto.larguraEtapa, 10) || 175));
             b.largura = Math.min(100, Math.max(25, parseInt(bruto.largura, 10) || 100));
             b.alinhamento = alinhamento;
+        } else if (tipo === 'atores') {
+            const vistosAtores = new Set();
+            b.itens = (Array.isArray(bruto.itens) ? bruto.itens : []).slice(0, LIMITES.itensAtores).map(function (it) {
+                if (!it || typeof it !== 'object') return null;
+                return {
+                    id: idUnico(it.id, 'at', vistosAtores),
+                    titulo: texto(it.titulo, 120),
+                    descricao: texto(it.descricao, 600),
+                    cor: cor(it.cor, ''),
+                    imagem: urlImagemSegura(it.imagem),
+                    legenda: texto(it.legenda, 300),
+                    url: urlSegura(it.url),
+                    textoLink: texto(it.textoLink, 80)
+                };
+            }).filter(Boolean);
         } else if (tipo === 'video') {
             b.url = urlVideoSegura(bruto.url);
             b.largura = Math.min(100, Math.max(25, parseInt(bruto.largura, 10) || 100));
@@ -1050,6 +1147,7 @@
           <button class="apb-btn" type="button" data-apb-add="imagem">Imagem</button>
           <button class="apb-btn" type="button" data-apb-add="video">Vídeo</button>
           <button class="apb-btn" type="button" data-apb-add="etapas">Etapas</button>
+          <button class="apb-btn" type="button" data-apb-add="atores">Atores</button>
           <button class="apb-btn" type="button" data-apb-add="link">Link</button>
           <button class="apb-btn" type="button" data-apb-add="lista">Lista</button>
           <button class="apb-btn" type="button" data-apb-add="citacao">Citação</button>
@@ -1382,6 +1480,21 @@
             } else {
                 conteudo = '<div class="apb-img-placeholder"><span>Nenhuma imagem selecionada.</span>' +
                     '<button class="apb-btn apb-btn--sm" type="button" data-apb-img-escolher="1">Escolher imagem</button></div>';
+            }
+        } else if (b.tipo === 'atores') {
+            const itens = Array.isArray(b.itens) ? b.itens : [];
+            if (!itens.length) {
+                conteudo = '<div class="apb-atores-vazio">Nenhum ator ainda. Abra o painel e adicione os atores.</div>';
+            } else {
+                conteudo = '<div class="apb-atores">' + itens.map(function (item, indice) {
+                    const estilo = estilosAtor(item);
+                    return '<details class="apb-ator"' + (estilo ? ' style="' + esc(estilo) + '"' : '') + '>' +
+                        atorSumarioHTML(item.titulo || 'Ator ' + (indice + 1), true, item, b.id) +
+                        '<div class="apb-ator-corpo">' +
+                        (item.descricao ? '<p class="apb-ator-desc">' + esc(item.descricao) + '</p>' : '') +
+                        atorJornadaHTML(item, true, b.id) + linkAtorHTML(item, true) +
+                        '</div></details>';
+                }).join('') + '</div>';
             }
         } else if (b.tipo === 'etapas') {
             const itens = Array.isArray(b.itens) ? b.itens : [];
@@ -1739,6 +1852,50 @@
                     : '') +
                 campo('Largura', 'blocoImagemLargura', b.largura, { tipo: 'range', min: 15, max: (b.textoLadoAtivo || b.imgLadoAtivo) ? 70 : 100, step: 5, sufixo: '%' }) +
                 campo('Alinhamento', 'blocoAlinhamento', b.alinhamento, { tipo: 'select', opcoes: alinhamentos });
+        } else if (b.tipo === 'atores') {
+            const itens = Array.isArray(b.itens) ? b.itens : [];
+            const pgAtual = paginaAtual();
+            const corTema = pgAtual && pgAtual.tema ? pgAtual.tema.primaria : '#2563eb';
+            const linhas = itens.map(function (item, indice) {
+                const id = esc(item.id);
+                const rotulo = item.titulo || 'Ator ' + (indice + 1);
+                return '<div class="apb-ator-card" data-apb-ator-item="' + id + '">' +
+                    '<div class="apb-ator-editor-head"><strong>Ator ' + (indice + 1) + '</strong>' +
+                    '<div class="apb-menu-row-btns">' +
+                    '<button class="apb-icon-btn apb-menu-btn" type="button" data-apb-ator-acao="up" data-apb-ator-id="' + id + '" title="Subir" aria-label="Subir ' + esc(rotulo) + '"' + (indice === 0 ? ' disabled' : '') + '>↑</button>' +
+                    '<button class="apb-icon-btn apb-menu-btn" type="button" data-apb-ator-acao="down" data-apb-ator-id="' + id + '" title="Descer" aria-label="Descer ' + esc(rotulo) + '"' + (indice === itens.length - 1 ? ' disabled' : '') + '>↓</button>' +
+                    '<button class="apb-icon-btn apb-menu-btn apb-ator-remover" type="button" data-apb-ator-acao="del" data-apb-ator-id="' + id + '" title="Remover ator" aria-label="Remover ' + esc(rotulo) + '">×</button>' +
+                    '</div></div>' +
+                    '<div class="apb-field"><label>Nome do ator</label>' +
+                    '<input class="apb-input" type="text" data-apb-ator-campo="titulo" data-apb-ator-id="' + id + '" value="' + esc(item.titulo || '') + '" placeholder="Ator ' + (indice + 1) + '" aria-label="Nome do ator ' + (indice + 1) + '"></div>' +
+                    '<div class="apb-field"><label>Descrição</label>' +
+                    '<textarea class="apb-textarea" rows="3" data-apb-ator-campo="descricao" data-apb-ator-id="' + id + '" placeholder="Qual é o papel deste ator?" aria-label="Descrição do ator ' + (indice + 1) + '">' + esc(item.descricao || '') + '</textarea></div>' +
+                    '<div class="apb-field"><label>Cor do cartão</label>' +
+                    '<div class="apb-ator-cor-row"><input class="apb-input" type="color" data-apb-ator-campo="cor" data-apb-ator-id="' + id + '" value="' + esc(item.cor || corTema) + '" aria-label="Cor do ator ' + (indice + 1) + '">' +
+                    (item.cor ? '<button class="apb-btn apb-btn--sm" type="button" data-apb-ator-acao="cor-tema" data-apb-ator-id="' + id + '">Usar cor do tema</button>' : '') +
+                    '</div><span class="apb-hint">Sem cor própria, o cartão usa a cor principal da página. O texto se ajusta para manter contraste.</span></div>' +
+                    '<div class="apb-field"><label>Imagem da jornada</label>' +
+                    '<input class="apb-input" type="text" data-apb-ator-campo="imagem" data-apb-ator-id="' + id + '" value="' + esc(item.imagem || '') + '" placeholder="https://... ou endereço data:image" aria-label="Imagem da jornada do ator ' + (indice + 1) + '">' +
+                    '<div class="apb-menu-row-btns"><button class="apb-btn apb-btn--sm" type="button" data-apb-ator-imagem="' + id + '">Enviar imagem do computador</button>' +
+                    (item.imagem ? '<button class="apb-btn apb-btn--sm" type="button" data-apb-ator-acao="img-del" data-apb-ator-id="' + id + '">Remover imagem</button>' : '') +
+                    '</div><span class="apb-hint">A miniatura abre ampliada no site exportado. Imagens do computador são embutidas no HTML.</span></div>' +
+                    '<div class="apb-field"><label>Legenda da imagem</label>' +
+                    '<input class="apb-input" type="text" data-apb-ator-campo="legenda" data-apb-ator-id="' + id + '" value="' + esc(item.legenda || '') + '" placeholder="Ex.: Etapas da jornada" aria-label="Legenda da jornada do ator ' + (indice + 1) + '"></div>' +
+                    '<div class="apb-field"><label>Endereço (URL) — opcional</label>' +
+                    '<input class="apb-input" type="text" data-apb-ator-campo="url" data-apb-ator-id="' + id + '" value="' + esc(item.url || '') + '" placeholder="https://..." aria-label="Endereço do ator ' + (indice + 1) + '"></div>' +
+                    '<div class="apb-field"><label>Texto do link</label>' +
+                    '<input class="apb-input" type="text" data-apb-ator-campo="textoLink" data-apb-ator-id="' + id + '" value="' + esc(item.textoLink || '') + '" placeholder="Ex.: Ver tutorial" aria-label="Texto do link do ator ' + (indice + 1) + '"></div>' +
+                    '<div class="apb-ator-editor-actions">' +
+                    '<button class="apb-btn apb-btn--sm apb-ator-remover" type="button" data-apb-ator-acao="del" data-apb-ator-id="' + id + '" title="Excluir ' + esc(rotulo) + '" aria-label="Excluir ' + esc(rotulo) + '">Excluir ator</button>' +
+                    '</div>' +
+                    '</div>';
+            });
+            especifico = '<div class="apb-insp-head">Atores <span class="apb-tag">' + itens.length + '/' + LIMITES.itensAtores + '</span></div>' +
+                '<p class="apb-hint">Cada ator vira um cartão com [+] / [-]: o texto fica ao lado. Com a jornada recolhida aparece uma miniatura que abre ampliada no site exportado, sem JavaScript.</p>' +
+                '<div class="apb-divider"></div>' +
+                '<div class="apb-ator-editor">' + (linhas || '<p class="apb-hint">Nenhum ator ainda. Comece adicionando o primeiro.</p>') + '</div>' +
+                '<button class="apb-btn apb-btn--sm" type="button" data-apb-ator-acao="add">+ Adicionar ator</button>' +
+                '<p class="apb-hint">Use ↑ ↓ para mudar a ordem e “Excluir ator” (ou ×) para remover. Limite de ' + LIMITES.itensAtores + ' atores.</p>';
         } else if (b.tipo === 'etapas') {
             const itens = Array.isArray(b.itens) ? b.itens : [];
             const linhas = itens.map(function (item, indice) {
@@ -1912,6 +2069,17 @@
         });
     }
 
+    // O id do ator também é usado no lightbox da jornada, então precisa ser único após duplicar.
+    function reidAtores(b) {
+        if (!b || b.tipo !== 'atores' || !Array.isArray(b.itens)) return;
+        const vistos = new Set();
+        b.itens = b.itens.map(function (it) {
+            const copia = clonar(it);
+            copia.id = idUnico('', 'at', vistos);
+            return copia;
+        });
+    }
+
     function copySecao(sec) {
         const copia = clonar(sec);
         copia.id = uid('sec');
@@ -1920,6 +2088,7 @@
             const nb = clonar(b);
             nb.id = uid('blk');
             reidEtapas(nb);
+            reidAtores(nb);
             return nb;
         });
         return copia;
@@ -2149,6 +2318,7 @@
             const copia = clonar(sec.blocos[i]);
             copia.id = uid('blk');
             reidEtapas(copia);
+            reidAtores(copia);
             sec.blocos.splice(i + 1, 0, copia);
             selecao = { tipo: 'bloco', id: copia.id };
         });
@@ -2164,9 +2334,10 @@
         });
     }
 
-    function escolherImagem(id, lado) {
+    function escolherImagem(id, lado, atorId) {
         imagemAlvoId = id || (selecao.tipo === 'bloco' ? selecao.id : null);
         imagemAlvoLado = !!lado;
+        imagemAlvoAtor = atorId || null;
         if (!imagemAlvoId) {
             toast('Selecione um bloco de imagem primeiro.', 'aviso');
             return;
@@ -2271,11 +2442,19 @@
         });
     }
 
-    function aplicarImagem(id, src, nomeArquivo, lado) {
+    function aplicarImagem(id, src, nomeArquivo, lado, atorId) {
         const b = acharBloco(id);
         if (!b) return;
+        const alvoAtor = atorId || null;
+        imagemAlvoAtor = null;
         registrar(function () {
-            if (lado) {
+            if (alvoAtor && b.tipo === 'atores' && Array.isArray(b.itens)) {
+                const item = b.itens.find(function (it) { return it.id === alvoAtor; });
+                if (item) {
+                    item.imagem = src;
+                    if (!item.legenda) item.legenda = texto(String(nomeArquivo || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' '), 200);
+                }
+            } else if (lado) {
                 b.imgLadoSrc = src;
                 if (!b.imgLadoAlt) b.imgLadoAlt = texto(String(nomeArquivo || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' '), 200);
             } else {
@@ -2284,6 +2463,8 @@
             }
             selecao = { tipo: 'bloco', id: id };
         });
+        // A jornada sempre tem lightbox; não faz a pergunta de "imagem pequena".
+        if (alvoAtor && b.tipo === 'atores') return;
         if (lado) perguntarImagemPequenaLado(id);
         else perguntarImagemPequena(id);
     }
@@ -2752,6 +2933,73 @@
         });
     }
 
+    function aoAtorCampo(el) {
+        const b = blocoAtual();
+        if (!b || b.tipo !== 'atores' || !Array.isArray(b.itens)) return;
+        const item = b.itens.find(function (it) { return it.id === el.dataset.apbAtorId; });
+        if (!item) return;
+        const campo = el.dataset.apbAtorCampo;
+        const limites = { titulo: 120, descricao: 600, legenda: 300, textoLink: 80 };
+        if (!Object.prototype.hasOwnProperty.call(limites, campo) && campo !== 'url' && campo !== 'imagem' && campo !== 'cor') return;
+        if (antesInsp === null) antesInsp = snapshot();
+        if (campo === 'url') {
+            if (!el.value.trim()) item.url = '';
+            else {
+                const segura = urlSegura(el.value);
+                if (segura) item.url = segura;
+            }
+        } else if (campo === 'imagem') {
+            item.imagem = urlImagemSegura(el.value);
+        } else if (campo === 'cor') {
+            item.cor = cor(el.value, '');
+        } else {
+            item[campo] = texto(el.value, limites[campo]);
+        }
+        marcarSujo();
+        agendarCanvas();
+    }
+
+    function acaoAtor(acao, id) {
+        const b = blocoAtual();
+        if (!b || b.tipo !== 'atores') return;
+        if (!Array.isArray(b.itens)) b.itens = [];
+        const itens = b.itens;
+        if (acao === 'add') {
+            if (itens.length >= LIMITES.itensAtores) {
+                toast('Limite de ' + LIMITES.itensAtores + ' atores atingido.', 'aviso');
+                return;
+            }
+            registrar(function () {
+                itens.push({
+                    id: uid('at'), titulo: 'Novo ator', descricao: '', cor: '',
+                    imagem: '', legenda: '', url: '', textoLink: ''
+                });
+            });
+            return;
+        }
+        const i = itens.findIndex(function (it) { return it.id === id; });
+        if (i < 0) return;
+        if (acao === 'del') {
+            registrar(function () { itens.splice(i, 1); });
+            return;
+        }
+        if (acao === 'cor-tema') {
+            registrar(function () { itens[i].cor = ''; });
+            return;
+        }
+        if (acao === 'img-del') {
+            registrar(function () { itens[i].imagem = ''; });
+            return;
+        }
+        const j = i + (acao === 'up' ? -1 : 1);
+        if (j < 0 || j >= itens.length) return;
+        registrar(function () {
+            const tmp = itens[i];
+            itens[i] = itens[j];
+            itens[j] = tmp;
+        });
+    }
+
     function definirMenuSecaoVisivel(secaoId, visivel) {
         const pg = paginaAtual();
         if (!pg) return;
@@ -2947,6 +3195,8 @@
                 }
                 return;
             }
+            const ac = e.target.closest ? e.target.closest('[data-apb-ator-campo]') : null;
+            if (ac) { aoAtorCampo(ac); return; }
             const ec = e.target.closest ? e.target.closest('[data-apb-etapa-campo]') : null;
             if (ec) { aoEtapaCampo(ec); return; }
             const mt = e.target.closest ? e.target.closest('[data-apb-menu-texto]') : null;
@@ -2955,6 +3205,27 @@
             if (mst) aoMenuSecaoTexto(mst);
         });
         refs.inspector.addEventListener('change', function (e) {
+            const ac = e.target.closest ? e.target.closest('[data-apb-ator-campo]') : null;
+            if (ac) {
+                flushInsp();
+                aoAtorCampo(ac);
+                flushInsp();
+                const b = blocoAtual();
+                const item = b && Array.isArray(b.itens)
+                    ? b.itens.find(function (it) { return it.id === ac.dataset.apbAtorId; })
+                    : null;
+                if (item) {
+                    const campo = ac.dataset.apbAtorCampo;
+                    if ((campo === 'url' || campo === 'imagem') && ac.value.trim() && !item[campo]) {
+                        toast(campo === 'imagem'
+                            ? 'Endereço de imagem inválido ou muito grande.'
+                            : 'Endereço inválido. Use http://, https://, mailto:, tel: ou #âncora.', 'erro');
+                    }
+                    if (campo === 'url' || campo === 'imagem') ac.value = item[campo] || '';
+                    renderCanvas();
+                }
+                return;
+            }
             const ec = e.target.closest ? e.target.closest('[data-apb-etapa-campo]') : null;
             if (ec) {
                 flushInsp();
@@ -3038,6 +3309,21 @@
             }
         });
         refs.inspector.addEventListener('click', function (e) {
+            const aa = e.target.closest ? e.target.closest('[data-apb-ator-acao]') : null;
+            if (aa) {
+                e.preventDefault();
+                flushInsp();
+                acaoAtor(aa.dataset.apbAtorAcao, aa.dataset.apbAtorId);
+                return;
+            }
+            const ai = e.target.closest ? e.target.closest('[data-apb-ator-imagem]') : null;
+            if (ai) {
+                e.preventDefault();
+                flushInsp();
+                const b = blocoAtual();
+                if (b) escolherImagem(b.id, false, ai.dataset.apbAtorImagem);
+                return;
+            }
             const ea = e.target.closest('[data-apb-etapa-acao]');
             if (ea) {
                 e.preventDefault();
@@ -3110,7 +3396,7 @@
             if (!file || !alvo) return;
             toast('Preparando imagem...', 'ok', 1500);
             processarImagem(file).then(function (src) {
-                aplicarImagem(alvo, src, file.name, imagemAlvoLado);
+                aplicarImagem(alvo, src, file.name, imagemAlvoLado, imagemAlvoAtor);
             }).catch(function (motivo) {
                 const mensagens = {
                     formato: 'Formato não suportado. Use PNG, JPG, WEBP ou GIF.',
@@ -3420,6 +3706,19 @@
                 'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>' +
                 '</div></div></div>';
         }
+        if (b.tipo === 'atores') {
+            const itens = Array.isArray(b.itens) ? b.itens : [];
+            if (!itens.length) return '';
+            return '<div class="blk blk--atores">' + itens.map(function (item, indice) {
+                const estilo = estilosAtor(item);
+                return '<details class="blk-ator"' + (estilo ? ' style="' + esc(estilo) + '"' : '') + '>' +
+                    atorSumarioHTML(item.titulo || 'Ator ' + (indice + 1), false, item, b.id) +
+                    '<div class="blk-ator-corpo">' +
+                    (item.descricao ? '<p class="blk-ator-desc">' + esc(item.descricao) + '</p>' : '') +
+                    atorJornadaHTML(item, false, b.id) + linkAtorHTML(item, false) +
+                    '</div></details>';
+            }).join('') + itens.map(function (item) { return atorLightboxHTML(item, b.id); }).join('') + '</div>';
+        }
         if (b.tipo === 'etapas') {
             const itens = Array.isArray(b.itens) ? b.itens : [];
             if (!itens.length) return '';
@@ -3556,6 +3855,35 @@
             '.img-lightbox:target{display:flex}' +
             '.img-lightbox img{width:auto;max-width:94vw;max-height:86vh;border-radius:10px;box-shadow:0 24px 60px rgba(0,0,0,.5)}' +
             '.img-lightbox-fechar{position:fixed;top:14px;right:22px;color:#fff;font-size:2rem;line-height:1;text-decoration:none;font-weight:400}' +
+            /* Atores e jornada: cartão [+]/[-] com conteúdo lateral + lightbox :target, sem JavaScript. */
+            '.blk--atores{display:flex;flex-direction:column;gap:12px}' +
+            '.blk-ator{display:grid;grid-template-columns:minmax(140px,220px) 36px minmax(0,1fr);gap:8px;align-items:stretch;margin:0;padding:10px;border:1px solid rgba(15,23,42,.12);border-radius:10px;background:#fff;box-shadow:0 2px 10px rgba(15,23,42,.05)}' +
+            '.blk-ator-sum{display:contents;list-style:none}' +
+            '.blk-ator-sum::-webkit-details-marker{display:none}' +
+            '.blk-ator-sum::marker{content:""}' +
+            '.blk-ator-card{grid-column:1;grid-row:1;display:flex;align-items:center;justify-content:center;padding:12px;background:#fff;border:3px solid var(--ator-cor,var(--primary));border-radius:3px;color:var(--ator-cor,var(--primary));font-size:1rem;font-weight:700;line-height:1.2;text-align:center}' +
+            '.blk-ator-toggle{grid-column:2;grid-row:1;display:flex;align-items:center;justify-content:center;min-height:48px;border:1px solid rgba(15,23,42,.16);border-radius:4px;background:rgba(15,23,42,.04);color:#0f172a;font-size:.9rem;font-weight:800;cursor:pointer;user-select:none}' +
+            '.blk-ator-sinal--menos{display:none}' +
+            '.blk-ator[open] .blk-ator-sinal--mais{display:none}' +
+            '.blk-ator[open] .blk-ator-sinal--menos{display:inline}' +
+            '.blk-ator-preview{grid-column:3;grid-row:1;display:none;align-items:center;gap:8px;padding:5px 10px 5px 5px;border:1px dashed rgba(15,23,42,.18);border-radius:6px;background:rgba(15,23,42,.02);color:inherit;text-decoration:none;cursor:zoom-in}' +
+            '.blk-ator:not([open]) .blk-ator-preview{display:flex}' +
+            '.blk-ator-preview:hover{background:rgba(15,23,42,.06)}' +
+            '.blk-ator-preview img{width:64px;height:46px;object-fit:cover;object-position:top left;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.18)}' +
+            '.blk-ator-preview span{font-size:.72rem;font-weight:600;opacity:.75;line-height:1.3}' +
+            '.blk-ator::details-content{content-visibility:visible!important;display:contents}' +
+            '.blk-ator-corpo{grid-column:3;grid-row:1;display:none;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;padding:12px 16px;border-radius:4px;background:var(--ator-soft,rgba(15,23,42,.05))}' +
+            '.blk-ator[open] .blk-ator-corpo{display:flex}' +
+            '.blk-ator-desc{flex:1 1 240px;margin:0;font-size:.95rem;line-height:1.6;text-align:left}' +
+            '.blk-ator-jornada{flex:0 0 auto;margin:0;max-width:100%}' +
+            '.blk-ator-jornada img{display:block;width:72px;height:72px;object-fit:cover;object-position:top left;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.18)}' +
+            '.blk-ator-ampliar{display:block;margin-top:6px;color:var(--primary);font-size:.72rem;font-weight:700;text-decoration:underline;text-underline-offset:3px}' +
+            '.blk-ator-jornada figcaption{margin-top:6px;font-size:.78rem;opacity:.75}' +
+            '.blk-ator-link{flex:0 0 auto;color:var(--primary);font-size:.9rem;font-weight:700;text-decoration:underline;text-underline-offset:3px}' +
+            '@media(max-width:640px){.blk-ator{grid-template-columns:1fr}' +
+            '.blk-ator-card,.blk-ator-toggle,.blk-ator-preview,.blk-ator-corpo{grid-column:1;grid-row:auto}' +
+            '.blk-ator-toggle{min-height:30px}}' +
+            '.img-lightbox-legenda{margin:14px 0 0;color:#fff;font-size:.9rem;text-align:center}' +
             '.blk--link .btn{display:inline-block;padding:12px 22px;border-radius:8px;background:var(--primary);color:#fff;font-weight:600}' +
             '.blk--link .btn--pequeno{padding:8px 14px;font-size:.9rem}' +
             '.blk--link .btn--medio{padding:12px 22px;font-size:1rem}' +
@@ -3626,7 +3954,10 @@
             '@media print{body{background:#fff}.sec{break-inside:avoid}.section-menu{display:none}' +
             '.sec-dobra-btn{display:none!important}' +
             '.sec-dobra:not([open])>.sec-dobra-conteudo{display:block!important}' +
-            '.sec-dobra:not([open])>::details-content{content-visibility:visible!important}}';
+            '.sec-dobra:not([open])>::details-content{content-visibility:visible!important}' +
+            '.blk-ator::details-content{content-visibility:visible!important}' +
+            '.blk-ator:not([open]) .blk-ator-corpo{display:flex!important}' +
+            '.blk-ator-toggle,.blk-ator-preview{display:none!important}}';
     }
 
     function arquivosDoSite(paginas) {
