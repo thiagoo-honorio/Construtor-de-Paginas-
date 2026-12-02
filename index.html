@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-build="9644be63582c">
+<html lang="pt-BR" data-build="12f998e7a0b5">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -506,6 +506,11 @@ body.apb-lock { overflow: hidden !important; }
 }
 #apbRoot .apb-sec--hero .apb-sec-title:empty::before,
 #apbRoot .apb-sec--hero .apb-sec-subtitle:empty::before { color: rgba(255, 255, 255, .55); }
+#apbRoot .apb-sec-titulo-esquerda .apb-sec-head { text-align: left; }
+#apbRoot .apb-sec-titulo-centro .apb-sec-head { text-align: center; }
+#apbRoot .apb-sec-titulo-direita .apb-sec-head { text-align: right; }
+#apbRoot .apb-sec--hero.apb-sec-titulo-esquerda .apb-sec-subtitle { margin-left: 0; margin-right: 0; }
+#apbRoot .apb-sec--hero.apb-sec-titulo-direita .apb-sec-subtitle { margin-left: auto; margin-right: 0; }
 
 #apbRoot .apb-sec-tools {
     position: absolute;
@@ -1003,6 +1008,9 @@ body.apb-lock { overflow: hidden !important; }
 #apbRoot .apb-sec-fundo-claro .apb-block--titulo h3,
 #apbRoot .apb-sec-fundo-claro .apb-block--titulo h4 { color: #0f172a; }
 #apbRoot .apb-sec-fundo-claro .apb-sec-subtitle { color: rgba(15, 23, 42, .75); }
+#apbRoot .apb-sec-fundo-claro .apb-rich a { color: var(--page-primary); }
+#apbRoot .apb-sec-fundo-claro .apb-link:not(.apb-link--botao) { color: var(--page-primary); }
+#apbRoot .apb-sec-fundo-claro .apb-link--botao { background: var(--page-primary); color: #fff; }
 #apbRoot .apb-sec-fundo-claro .apb-block--citacao { background: rgba(15, 23, 42, .06); border-left-color: var(--page-primary); }
 
 /* ------------------------------ Inspector ------------------------------ */
@@ -1206,8 +1214,10 @@ body.apb-lock { overflow: hidden !important; }
     position: absolute;
     z-index: 30;
     display: none;
+    flex-wrap: wrap;
     align-items: center;
     gap: 2px;
+    max-width: calc(100vw - 16px);
     padding: 4px;
     background: #0f172a;
     border-radius: 9px;
@@ -1228,6 +1238,45 @@ body.apb-lock { overflow: hidden !important; }
 #apbRoot .apb-fmtbar button:hover { background: #334155; color: #fff; }
 #apbRoot .apb-fmtbar button[data-ativo="true"] { background: #2563eb; color: #fff; }
 #apbRoot .apb-fmtbar .apb-fmt-sep { width: 1px; height: 18px; background: #334155; margin: 0 2px; }
+#apbRoot .apb-fmtbar .apb-fmt-select {
+    height: 27px;
+    max-width: 108px;
+    padding: 0 4px;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    background: #1e293b;
+    color: #e2e8f0;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+#apbRoot .apb-fmtbar .apb-fmt-select:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+#apbRoot .apb-fmtbar .apb-fmt-cor {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 27px;
+    padding: 0 5px;
+    border-radius: 6px;
+    color: #e2e8f0;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+#apbRoot .apb-fmtbar .apb-fmt-cor:hover { background: #334155; }
+#apbRoot .apb-fmtbar .apb-fmt-cor input[type="color"] {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid #475569;
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+}
+#apbRoot .apb-fmtbar .apb-fmt-cor input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+#apbRoot .apb-fmtbar .apb-fmt-cor input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 2px; }
+#apbRoot .apb-fmtbar .apb-fmt-cor input[type="color"]::-moz-color-swatch { border: 0; border-radius: 2px; }
+#apbRoot .apb-fmtbar .apb-fmt-cor input[type="color"]:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
 
 /* ------------------------------ Menu exportar / modal / toast ------------------------------ */
 #apbRoot .apb-menu {
@@ -2022,6 +2071,9 @@ body.apb-lock { overflow: hidden !important; }
 
     const CORES_RAPIDAS = ['#2563eb', '#0f766e', '#7c3aed', '#b91c1c', '#c2410c', '#0f172a'];
     const TAGS_PERMITIDAS = new Set(['p', 'div', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'ul', 'ol', 'li', 'h2', 'h3', 'h4', 'blockquote', 'a', 'code', 'pre', 'span', 'hr']);
+    const TIPOS_FUNDO_SECAO = ['cor', 'degrade', 'imagem'];
+    const ALINHAMENTOS_SECAO = ['left', 'center', 'right'];
+    const PRESETS_FUNDO_AVANCADO = ['hero', 'destaque'];
 
     let estado = null;
     let selecao = { tipo: 'pagina', id: null };
@@ -2037,6 +2089,7 @@ body.apb-lock { overflow: hidden !important; }
     let imagemAlvoId = null;
     let imagemAlvoLado = false;
     let imagemAlvoAtor = null;
+    let imagemFundoSecaoId = null;
     let imagemUrlSemSrcNoFoco = false;
     let imagemLadoUrlSemSrcNoFoco = false;
     let modalResolver = null;
@@ -2107,6 +2160,90 @@ body.apb-lock { overflow: hidden !important; }
         const linear = function (c) { return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
         const lum = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
         return lum < 0.45;
+    }
+
+    function secaoAceitaFundoAvancado(sec) {
+        return !!sec && PRESETS_FUNDO_AVANCADO.indexOf(sec.preset) >= 0;
+    }
+
+    function alinhamentoSecaoValido(valor) {
+        return ALINHAMENTOS_SECAO.indexOf(valor) >= 0 ? valor : 'left';
+    }
+
+    function classeAlinhamentoSecao(sec) {
+        const mapa = { left: 'esquerda', center: 'centro', right: 'direita' };
+        return mapa[alinhamentoSecaoValido(sec && sec.alinhamento)];
+    }
+
+    // '' = fundo do preset; 'cor' | 'degrade' | 'imagem' = fundo próprio.
+    // O campo antigo `fundo` (string) continua valendo como cor sólida.
+    function tipoFundoSecao(sec) {
+        if (!sec) return '';
+        if (TIPOS_FUNDO_SECAO.indexOf(sec.fundoTipo) >= 0) return sec.fundoTipo;
+        return sec.fundo ? 'cor' : '';
+    }
+
+    function corMediaHex(a, b) {
+        const ca = cor(a, '#000000').slice(1);
+        const cb = cor(b, '#000000').slice(1);
+        let saida = '#';
+        for (let i = 0; i < 6; i += 2) {
+            const n = Math.round((parseInt(ca.slice(i, i + 2), 16) + parseInt(cb.slice(i, i + 2), 16)) / 2);
+            saida += n.toString(16).padStart(2, '0');
+        }
+        return saida;
+    }
+
+    function urlCssImagem(url) {
+        return 'url("' + String(url == null ? '' : url)
+            .replace(/\\/g, '\\\\')
+            .replace(/"/g, '\\"')
+            .replace(/[\r\n]+/g, '') + '")';
+    }
+
+    // Estilo de fundo usado tanto no canvas quanto na exportação.
+    // A imagem recebe um véu escuro para o texto claro continuar legível.
+    function estiloFundoSecao(sec) {
+        const tipo = tipoFundoSecao(sec);
+        if (tipo === 'cor' && sec.fundo) {
+            return { background: sec.fundo };
+        }
+        if (tipo === 'degrade') {
+            const anguloBruto = parseInt(sec.gradienteAngulo, 10);
+            const angulo = isFinite(anguloBruto) ? Math.min(360, Math.max(0, anguloBruto)) : 135;
+            return {
+                background: 'linear-gradient(' + angulo + 'deg, ' +
+                    cor(sec.gradienteCor1, '#2563eb') + ' 0%, ' +
+                    cor(sec.gradienteCor2, '#0f172a') + ' 100%)'
+            };
+        }
+        if (tipo === 'imagem' && sec.fundoImagem) {
+            const sobreBruto = parseInt(sec.fundoImagemSobreposicao, 10);
+            const sobre = (isFinite(sobreBruto) ? Math.min(85, Math.max(0, sobreBruto)) : 55) / 100;
+            return {
+                backgroundImage: 'linear-gradient(rgba(15,23,42,' + sobre + '),rgba(15,23,42,' + sobre + ')), ' + urlCssImagem(sec.fundoImagem),
+                backgroundPosition: 'center',
+                backgroundSize: 'cover',
+                backgroundRepeat: 'no-repeat'
+            };
+        }
+        return null;
+    }
+
+    // Fundo de imagem sempre usa texto claro (com o véu escuro). No degradê, a média das duas cores decide.
+    function fundoEscuroSecao(sec) {
+        const tipo = tipoFundoSecao(sec);
+        if (tipo === 'imagem') return !!sec.fundoImagem;
+        if (tipo === 'degrade') return fundoEscuro(corMediaHex(sec.gradienteCor1, sec.gradienteCor2));
+        if (tipo === 'cor') return fundoEscuro(sec.fundo);
+        return false;
+    }
+
+    function estiloFundoInline(estilo) {
+        if (!estilo) return '';
+        return Object.keys(estilo).map(function (prop) {
+            return prop.replace(/[A-Z]/g, function (m) { return '-' + m.toLowerCase(); }) + ':' + esc(estilo[prop]);
+        }).join(';');
     }
 
     function tamanhoBotaoLink(valor) {
@@ -2279,6 +2416,60 @@ body.apb-lock { overflow: hidden !important; }
         return videoEmbed(v) ? v.slice(0, 2000) : '';
     }
 
+    function normalizarFamilia(valor) {
+        return String(valor == null ? '' : valor)
+            .replace(/["']/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    }
+
+    // Só aceita as fontes oferecidas pela barra/tema; devolve o stack canônico.
+    function familiaFontePermitida(valor) {
+        const alvo = normalizarFamilia(valor);
+        if (!alvo) return '';
+        const nomes = Object.keys(FONTES);
+        for (let i = 0; i < nomes.length; i++) {
+            const stack = FONTES[nomes[i]].stack;
+            if (normalizarFamilia(stack) === alvo) return stack;
+            if (normalizarFamilia(stack.split(',')[0]) === alvo) return stack;
+        }
+        return '';
+    }
+
+    // Aceita #rgb, #rrggbb e rgb()/rgba(); sempre devolve #rrggbb.
+    function corCss(valor) {
+        const v = String(valor == null ? '' : valor).trim().toLowerCase();
+        const m = v.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*[\d.]+%?)?\s*\)$/);
+        if (m) {
+            return '#' + [m[1], m[2], m[3]].map(function (n) {
+                return ('0' + Math.min(255, parseInt(n, 10)).toString(16)).slice(-2);
+            }).join('');
+        }
+        return cor(v, '');
+    }
+
+    // Mantém apenas color/font-family seguros no atributo style.
+    function estiloPermitido(valor) {
+        const bruto = String(valor == null ? '' : valor);
+        if (!bruto) return '';
+        const partes = [];
+        bruto.split(';').forEach(function (declaracao) {
+            const corte = declaracao.indexOf(':');
+            if (corte < 0) return;
+            const prop = declaracao.slice(0, corte).trim().toLowerCase();
+            const val = declaracao.slice(corte + 1).trim();
+            if (prop === 'color') {
+                const c = corCss(val);
+                if (c) partes.push('color:' + c);
+            } else if (prop === 'font-family') {
+                const familia = familiaFontePermitida(val);
+                if (familia) partes.push('font-family:' + familia);
+            }
+        });
+        return partes.join(';');
+    }
+
     function sanitizarHTML(valor) {
         const bruto = String(valor == null ? '' : valor);
         if (!bruto) return '';
@@ -2299,11 +2490,26 @@ body.apb-lock { overflow: hidden !important; }
                 tag === 'canvas' || tag === 'img' || tag === 'picture') {
                 return;
             }
+            // <font> é legado: converte face/color para um <span> com style filtrado.
+            if (tag === 'font') {
+                const span = document.createElement('span');
+                const estilos = [];
+                const familia = familiaFontePermitida(no.getAttribute('face'));
+                if (familia) estilos.push('font-family:' + familia);
+                const c = corCss(no.getAttribute('color'));
+                if (c) estilos.push('color:' + c);
+                if (estilos.length) span.setAttribute('style', estilos.join(';'));
+                Array.prototype.forEach.call(no.childNodes, function (filho) { percorrer(filho, span); });
+                destino.appendChild(span);
+                return;
+            }
             if (!TAGS_PERMITIDAS.has(tag)) {
                 Array.prototype.forEach.call(no.childNodes, function (filho) { percorrer(filho, destino); });
                 return;
             }
             const el = document.createElement(tag);
+            const estilo = estiloPermitido(no.getAttribute('style'));
+            if (estilo) el.setAttribute('style', estilo);
             if (tag === 'a') {
                 const href = urlSegura(no.getAttribute('href'));
                 if (href) el.setAttribute('href', href);
@@ -2381,7 +2587,22 @@ body.apb-lock { overflow: hidden !important; }
 
     function criarSecao(preset) {
         const tipo = PRESETS[preset] ? preset : 'conteudo';
-        const secao = { id: uid('sec'), titulo: 'Nova seção', subtitulo: '', preset: tipo, ancora: '', blocos: [], fundo: '' };
+        const secao = {
+            id: uid('sec'),
+            titulo: 'Nova seção',
+            subtitulo: '',
+            preset: tipo,
+            ancora: '',
+            blocos: [],
+            fundo: '',
+            fundoTipo: '',
+            alinhamento: tipo === 'hero' ? 'center' : 'left',
+            gradienteCor1: '#2563eb',
+            gradienteCor2: '#0f172a',
+            gradienteAngulo: 135,
+            fundoImagem: '',
+            fundoImagemSobreposicao: 55
+        };
         if (tipo === 'hero') {
             secao.titulo = 'Um título que resume a página';
             secao.subtitulo = 'Explique em uma frase o que o visitante vai encontrar aqui.';
@@ -2703,6 +2924,23 @@ body.apb-lock { overflow: hidden !important; }
         secao.ancora = slugify(bruto.ancora || '');
         if (secao.ancora === 'pagina') secao.ancora = '';
         secao.fundo = cor(bruto.fundo, '');
+        secao.fundoTipo = TIPOS_FUNDO_SECAO.indexOf(bruto.fundoTipo) >= 0
+            ? bruto.fundoTipo
+            : (secao.fundo ? 'cor' : '');
+        if (!secaoAceitaFundoAvancado(secao) && (secao.fundoTipo === 'degrade' || secao.fundoTipo === 'imagem')) {
+            secao.fundoTipo = secao.fundo ? 'cor' : '';
+        }
+        if (secao.fundoTipo === 'cor' && !secao.fundo) secao.fundo = '#ffffff';
+        secao.alinhamento = ALINHAMENTOS_SECAO.indexOf(bruto.alinhamento) >= 0
+            ? bruto.alinhamento
+            : (secao.preset === 'hero' ? 'center' : 'left');
+        const angulo = parseInt(bruto.gradienteAngulo, 10);
+        secao.gradienteCor1 = cor(bruto.gradienteCor1, '#2563eb');
+        secao.gradienteCor2 = cor(bruto.gradienteCor2, '#0f172a');
+        secao.gradienteAngulo = isFinite(angulo) ? Math.min(360, Math.max(0, angulo)) : 135;
+        secao.fundoImagem = urlImagemSegura(bruto.fundoImagem);
+        const sobreposicao = parseInt(bruto.fundoImagemSobreposicao, 10);
+        secao.fundoImagemSobreposicao = isFinite(sobreposicao) ? Math.min(85, Math.max(0, sobreposicao)) : 55;
         secao.blocos = [];
         const usadosBlocos = new Set();
         if (Array.isArray(bruto.blocos)) {
@@ -3148,6 +3386,17 @@ body.apb-lock { overflow: hidden !important; }
       <button type="button" data-cmd="underline" title="Sublinhado (Ctrl+U)"><u>U</u></button>
       <button type="button" data-cmd="strikeThrough" title="Tachado">S</button>
       <span class="apb-fmt-sep"></span>
+      <select class="apb-fmt-select" data-fmt-fonte title="Fonte do texto" aria-label="Fonte do texto">
+        <option value="">Fonte do tema</option>
+        ${Object.keys(FONTES).map(function (nome) {
+            return '<option value="' + esc(nome) + '" style="font-family:' + esc(FONTES[nome].stack) + '">' + esc(nome) + '</option>';
+        }).join('')}
+      </select>
+      <label class="apb-fmt-cor" title="Cor do texto ou do link">
+        <span aria-hidden="true">A</span>
+        <input type="color" data-fmt-cor value="#2563eb" aria-label="Cor do texto ou do link">
+      </label>
+      <span class="apb-fmt-sep"></span>
       <button type="button" data-cmd="h2" title="Título grande">H2</button>
       <button type="button" data-cmd="h3" title="Título médio">H3</button>
       <button type="button" data-cmd="p" title="Parágrafo">¶</button>
@@ -3159,6 +3408,7 @@ body.apb-lock { overflow: hidden !important; }
       <button type="button" data-cmd="removeFormat" title="Limpar formatação">⌫</button>
     </div>
     <input type="file" id="apbImgInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+    <input type="file" id="apbSecImgInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
     <input type="file" id="apbJsonInput" accept="application/json,.json" hidden>
     <div class="apb-modal" id="apbModal" role="dialog" aria-modal="true" aria-labelledby="apbModalTitle">
       <div class="apb-modal-card">
@@ -3201,6 +3451,7 @@ body.apb-lock { overflow: hidden !important; }
             exportMenu: document.getElementById('apbExportMenu'),
             exportBtn: document.getElementById('apbExportBtn'),
             imgInput: document.getElementById('apbImgInput'),
+            secImgInput: document.getElementById('apbSecImgInput'),
             jsonInput: document.getElementById('apbJsonInput'),
             modal: document.getElementById('apbModal'),
             modalTitle: document.getElementById('apbModalTitle'),
@@ -3387,9 +3638,13 @@ body.apb-lock { overflow: hidden !important; }
         const el = document.createElement('section');
         el.className = 'apb-sec apb-sec--' + sec.preset;
         el.dataset.apbSec = sec.id;
-        if (sec.fundo) {
-            el.style.backgroundColor = sec.fundo;
-            el.classList.add(fundoEscuro(sec.fundo) ? 'apb-sec-fundo-escuro' : 'apb-sec-fundo-claro');
+        if (secaoAceitaFundoAvancado(sec)) {
+            el.classList.add('apb-sec-titulo-' + classeAlinhamentoSecao(sec));
+        }
+        const estiloFundo = estiloFundoSecao(sec);
+        if (estiloFundo) {
+            Object.keys(estiloFundo).forEach(function (prop) { el.style[prop] = estiloFundo[prop]; });
+            el.classList.add(fundoEscuroSecao(sec) ? 'apb-sec-fundo-escuro' : 'apb-sec-fundo-claro');
         }
         if (selecao.tipo === 'secao' && selecao.id === sec.id) el.classList.add('apb-selecionada');
         el.innerHTML = ferramentasSecao() +
@@ -3768,17 +4023,59 @@ body.apb-lock { overflow: hidden !important; }
             '</div>';
     }
 
+    // Controles de fundo: o Hero e o Destaque ganham cor, degradê e imagem;
+    // as demais seções mantêm apenas o fundo personalizado por cor.
+    function inspAparenciaSecao(sec) {
+        const tipo = tipoFundoSecao(sec);
+        if (!secaoAceitaFundoAvancado(sec)) {
+            return campo('Fundo personalizado', 'secaoFundoAtivo', tipo !== '', { tipo: 'checkbox' }) +
+                (tipo !== ''
+                    ? campo('Cor de fundo', 'secaoFundo', sec.fundo || '#ffffff', { tipo: 'color', hint: 'O texto da seção ajusta sozinho para ficar legível sobre essa cor.' }) +
+                        '<p class="apb-hint">Escolha uma cor clara ou escura: títulos, texto, links e citações mudam de cor automaticamente para manter o contraste.</p>'
+                    : '<p class="apb-hint">Sem cor personalizada, a seção usa o fundo do estilo escolhido acima.</p>');
+        }
+        let html = campo('Fundo', 'secaoTipoFundo', tipo, {
+            tipo: 'select',
+            opcoes: [
+                { v: '', l: 'Do estilo da seção' },
+                { v: 'cor', l: 'Cor sólida' },
+                { v: 'degrade', l: 'Degradê' },
+                { v: 'imagem', l: 'Imagem de fundo' }
+            ],
+            hint: 'O fundo personalizado substitui o fundo do estilo escolhido.'
+        });
+        if (tipo === 'cor') {
+            html += campo('Cor de fundo', 'secaoFundo', sec.fundo || '#ffffff', { tipo: 'color', hint: 'O texto da seção ajusta sozinho para ficar legível sobre essa cor.' });
+        } else if (tipo === 'degrade') {
+            html += campo('Primeira cor', 'secaoGradienteCor1', sec.gradienteCor1, { tipo: 'color' }) +
+                campo('Segunda cor', 'secaoGradienteCor2', sec.gradienteCor2, { tipo: 'color' }) +
+                campo('Ângulo do degradê', 'secaoGradienteAngulo', sec.gradienteAngulo, { tipo: 'range', min: 0, max: 360, step: 5, sufixo: '°' }) +
+                '<p class="apb-hint">O texto escolhe sozinho entre claro e escuro conforme a média das duas cores.</p>';
+        } else if (tipo === 'imagem') {
+            const url = /^data:/i.test(sec.fundoImagem || '') ? '' : (sec.fundoImagem || '');
+            html += campo('Endereço da imagem', 'secaoFundoImagemUrl', url, { placeholder: 'https://... ou envie um arquivo', hint: 'Prefira enviar a imagem para que a página funcione sem internet.' }) +
+                '<button class="apb-btn apb-btn--sm" type="button" data-apb-sec-action="upload-fundo">Enviar imagem do computador</button>' +
+                (sec.fundoImagem ? '<button class="apb-btn apb-btn--sm apb-btn--danger" type="button" data-apb-sec-action="remover-fundo-imagem">Remover imagem</button>' : '') +
+                campo('Escurecer a imagem', 'secaoFundoImagemSobreposicao', sec.fundoImagemSobreposicao, { tipo: 'range', min: 0, max: 85, step: 5, sufixo: '%', hint: 'O véu escuro ajuda a manter o texto legível sobre a imagem.' }) +
+                '<p class="apb-hint">A imagem é recortada para preencher a seção inteira. O texto fica claro para contrastar com o véu.</p>';
+        }
+        return html;
+    }
+
     function inspSecao(sec) {
         const presets = Object.keys(PRESETS).map(function (p) { return { v: p, l: PRESETS[p].nome }; });
         return '<div class="apb-insp-head">Seção <span class="apb-tag">' + (PRESETS[sec.preset] ? PRESETS[sec.preset].nome : 'Conteúdo') + '</span></div>' +
             campo('Título', 'secaoTitulo', sec.titulo, { placeholder: 'Título da seção' }) +
             campo('Subtítulo', 'secaoSubtitulo', sec.subtitulo, { placeholder: 'Subtítulo (opcional)' }) +
             campo('Estilo da seção', 'secaoPreset', sec.preset, { tipo: 'select', opcoes: presets, hint: PRESETS[sec.preset] ? PRESETS[sec.preset].dica : '' }) +
-            campo('Fundo personalizado', 'secaoFundoAtivo', !!sec.fundo, { tipo: 'checkbox' }) +
-            (sec.fundo
-                ? campo('Cor de fundo', 'secaoFundo', sec.fundo, { tipo: 'color', hint: 'O texto da seção ajusta sozinho para ficar legível sobre essa cor.' }) +
-                    '<p class="apb-hint">Escolha uma cor clara ou escura: títulos, texto, links e citações mudam de cor automaticamente para manter o contraste.</p>'
-                : '<p class="apb-hint">Sem cor personalizada, a seção usa o fundo do estilo escolhido acima.</p>') +
+            (secaoAceitaFundoAvancado(sec)
+                ? campo('Alinhamento do título', 'secaoAlinhamento', sec.alinhamento, {
+                    tipo: 'select',
+                    opcoes: [{ v: 'left', l: 'À esquerda' }, { v: 'center', l: 'Centralizado' }, { v: 'right', l: 'À direita' }],
+                    hint: 'Vale para o título e o subtítulo desta seção.'
+                })
+                : '') +
+            inspAparenciaSecao(sec) +
             campo('Âncora (link direto)', 'secaoAncora', sec.ancora, { placeholder: 'ex.: contato', hint: 'Permite criar links para #' + esc(sec.ancora || 'ancora') + ' nesta página.' }) +
             '<div class="apb-divider"></div>' +
             '<div class="apb-insp-head">Blocos (' + sec.blocos.length + ')</div>' +
@@ -3977,6 +4274,7 @@ body.apb-lock { overflow: hidden !important; }
         if (!refs.fmtbar || previa) return;
         posicionarFmtbar(el);
         refs.fmtbar.classList.add('apb-visivel');
+        sincronizarFmtbar();
     }
 
     function esconderFmtbar() {
@@ -3999,6 +4297,8 @@ body.apb-lock { overflow: hidden !important; }
 
 
     let campoAtivo = null;
+    let fmtRange = null;
+    let fmtCampo = null;
     let timerCanvas = null;
 
     function blocoDoEl(el) {
@@ -4329,6 +4629,32 @@ body.apb-lock { overflow: hidden !important; }
         }
     }
 
+    function escolherImagemFundoSecao(id) {
+        const pg = paginaAtual();
+        const sec = pg ? pg.secoes.find(function (s) { return s.id === id; }) : null;
+        if (!sec) {
+            toast('Selecione uma seção primeiro.', 'aviso');
+            return;
+        }
+        imagemFundoSecaoId = sec.id;
+        if (refs.secImgInput) {
+            refs.secImgInput.value = '';
+            refs.secImgInput.click();
+        }
+    }
+
+    function aplicarImagemFundoSecao(id, src) {
+        const pg = paginaAtual();
+        const sec = pg ? pg.secoes.find(function (s) { return s.id === id; }) : null;
+        if (!sec) return;
+        registrar(function () {
+            sec.fundoTipo = 'imagem';
+            sec.fundoImagem = src;
+            const sobre = parseInt(sec.fundoImagemSobreposicao, 10);
+            if (!isFinite(sobre)) sec.fundoImagemSobreposicao = 55;
+        });
+    }
+
     function aoEditarCampo(el) {
         const campo = el.dataset.apbField || el.dataset.apbSecField;
         if (!campo) return;
@@ -4552,6 +4878,128 @@ body.apb-lock { overflow: hidden !important; }
         aoEditarCampo(campoAtivo);
     }
 
+    function selecaoDentro(el) {
+        const sel = window.getSelection();
+        if (!el || !sel || !sel.rangeCount) return false;
+        return el.contains(sel.getRangeAt(0).commonAncestorContainer);
+    }
+
+    function salvarSelecaoFmt() {
+        if (!campoAtivo || !selecaoDentro(campoAtivo)) return;
+        fmtRange = window.getSelection().getRangeAt(0).cloneRange();
+        fmtCampo = campoAtivo;
+    }
+
+    function nomeFonteDaFamilia(canon) {
+        const nomes = Object.keys(FONTES);
+        for (let i = 0; i < nomes.length; i++) {
+            if (FONTES[nomes[i]].stack === canon) return nomes[i];
+        }
+        return '';
+    }
+
+    function sincronizarFmtbar() {
+        if (!refs.fmtbar || !campoAtivo) return;
+        const seletorFonte = refs.fmtbar.querySelector('[data-fmt-fonte]');
+        const seletorCor = refs.fmtbar.querySelector('[data-fmt-cor]');
+        if (!seletorFonte && !seletorCor) return;
+        const sel = window.getSelection();
+        const dentro = !!(sel && sel.anchorNode && campoAtivo.contains(sel.anchorNode));
+        let familia = '';
+        let corAtual = '';
+        if (dentro) {
+            try { familia = document.queryCommandValue('fontName') || ''; } catch (e) { familia = ''; }
+            try { corAtual = corCss(document.queryCommandValue('foreColor')); } catch (e) { corAtual = ''; }
+            if (!corAtual) {
+                const no = sel.anchorNode;
+                const alvo = no && (no.nodeType === 1 ? no : no.parentElement);
+                if (alvo) corAtual = corCss(getComputedStyle(alvo).color);
+            }
+        }
+        if (seletorFonte) {
+            const canon = familiaFontePermitida(familia);
+            seletorFonte.value = canon ? nomeFonteDaFamilia(canon) : '';
+        }
+        if (seletorCor && corAtual) seletorCor.value = corAtual;
+    }
+
+    function aplicarComStyle(cmd, valor) {
+        const el = campoAtivo;
+        if (!el) return;
+        el.focus();
+        if (!selecaoDentro(el) && fmtCampo === el && fmtRange) {
+            const sel = window.getSelection();
+            if (sel) {
+                sel.removeAllRanges();
+                sel.addRange(fmtRange);
+            }
+        }
+        try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
+        try { document.execCommand(cmd, false, valor); } catch (e) {}
+        try { document.execCommand('styleWithCSS', false, false); } catch (e) {}
+        sincronizarCampoAtivo();
+        salvarSelecaoFmt();
+        sincronizarFmtbar();
+    }
+
+    function aplicarFonteTexto(nome) {
+        let familia = '';
+        if (nome && FONTES[nome]) {
+            familia = FONTES[nome].stack;
+        } else {
+            const pg = paginaAtual();
+            familia = FONTES[fonteValida(pg && pg.tema ? pg.tema.fonte : 'Open Sans')].stack;
+        }
+        const primeira = familia.split(',')[0].replace(/["']/g, '').trim();
+        aplicarComStyle('fontName', primeira);
+    }
+
+    function linksNaSelecao(el) {
+        const sel = window.getSelection();
+        const achados = [];
+        if (!el || !sel || !sel.rangeCount) return achados;
+        let range = sel.getRangeAt(0).cloneRange();
+        if (range.collapsed && !selecaoDentro(el) && fmtCampo === el && fmtRange) {
+            range = fmtRange.cloneRange();
+        }
+        function adicionar(link) {
+            if (link && link.tagName === 'A' && link.getAttribute('href') && el.contains(link) && achados.indexOf(link) < 0) {
+                achados.push(link);
+            }
+        }
+        function linkDoNo(no) {
+            const alvo = no && no.nodeType === 1 ? no : (no ? no.parentElement : null);
+            return alvo && alvo.closest ? alvo.closest('a[href]') : null;
+        }
+        adicionar(linkDoNo(range.startContainer));
+        adicionar(linkDoNo(range.endContainer));
+        if (!range.collapsed) {
+            const todos = el.querySelectorAll('a[href]');
+            for (let i = 0; i < todos.length; i++) {
+                try {
+                    if (range.intersectsNode(todos[i])) adicionar(todos[i]);
+                } catch (e) {}
+            }
+        }
+        return achados;
+    }
+
+    function colorirLinks(links, cor) {
+        links.forEach(function (link) {
+            if (document.body.contains(link)) link.style.color = cor;
+        });
+    }
+
+    function aplicarCorTexto(valor) {
+        const c = corCss(valor);
+        if (!c) return;
+        const links = campoAtivo ? linksNaSelecao(campoAtivo) : [];
+        aplicarComStyle('foreColor', c);
+        colorirLinks(links, c);
+        sincronizarCampoAtivo();
+        salvarSelecaoFmt();
+    }
+
     function pedirLink(el, intervalo, textoInicial, urlInicial) {
         abrirModal({
             titulo: 'Inserir link',
@@ -4682,16 +5130,67 @@ body.apb-lock { overflow: hidden !important; }
                     return true;
                 }
                 case 'secaoSubtitulo': s.subtitulo = texto(v, 400); return true;
-                case 'secaoPreset': s.preset = PRESETS[v] ? v : s.preset; return true;
+                case 'secaoPreset': {
+                    const novoPreset = PRESETS[v] ? v : s.preset;
+                    s.preset = novoPreset;
+                    if (!secaoAceitaFundoAvancado(s) && (s.fundoTipo === 'degrade' || s.fundoTipo === 'imagem')) {
+                        s.fundoTipo = s.fundo ? 'cor' : '';
+                    }
+                    return true;
+                }
+                case 'secaoAlinhamento':
+                    if (!secaoAceitaFundoAvancado(s)) return false;
+                    s.alinhamento = alinhamentoSecaoValido(v);
+                    return true;
+                case 'secaoTipoFundo': {
+                    if (!secaoAceitaFundoAvancado(s)) return false;
+                    const tipo = TIPOS_FUNDO_SECAO.indexOf(v) >= 0 ? v : '';
+                    s.fundoTipo = tipo;
+                    if (tipo === 'cor' && !s.fundo) s.fundo = '#ffffff';
+                    if (tipo === 'degrade') {
+                        if (!s.gradienteCor1) s.gradienteCor1 = pg.tema.primaria;
+                        if (!s.gradienteCor2) s.gradienteCor2 = '#0f172a';
+                    }
+                    return true;
+                }
+                case 'secaoGradienteCor1':
+                    if (!secaoAceitaFundoAvancado(s)) return false;
+                    s.gradienteCor1 = cor(v, s.gradienteCor1 || '#2563eb');
+                    return true;
+                case 'secaoGradienteCor2':
+                    if (!secaoAceitaFundoAvancado(s)) return false;
+                    s.gradienteCor2 = cor(v, s.gradienteCor2 || '#0f172a');
+                    return true;
+                case 'secaoGradienteAngulo': {
+                    if (!secaoAceitaFundoAvancado(s)) return false;
+                    const angulo = parseInt(v, 10);
+                    if (isFinite(angulo)) s.gradienteAngulo = Math.min(360, Math.max(0, angulo));
+                    return true;
+                }
+                case 'secaoFundoImagemUrl': {
+                    if (!secaoAceitaFundoAvancado(s)) return false;
+                    if (!String(v || '').trim()) { s.fundoImagem = ''; return true; }
+                    const segura = urlImagemSegura(v);
+                    if (segura) s.fundoImagem = segura;
+                    return !!segura;
+                }
+                case 'secaoFundoImagemSobreposicao': {
+                    if (!secaoAceitaFundoAvancado(s)) return false;
+                    const sobre = parseInt(v, 10);
+                    if (isFinite(sobre)) s.fundoImagemSobreposicao = Math.min(85, Math.max(0, sobre));
+                    return true;
+                }
                 case 'secaoFundoAtivo':
                     if (valor) {
+                        s.fundoTipo = 'cor';
                         if (!s.fundo) s.fundo = '#ffffff';
                     } else {
+                        s.fundoTipo = '';
                         s.fundo = '';
                     }
                     return true;
                 case 'secaoFundo':
-                    if (s.fundo) s.fundo = cor(v, s.fundo);
+                    s.fundo = cor(v, s.fundo || '#ffffff');
                     return true;
                 case 'secaoAncora': {
                     const base = slugify(v);
@@ -4836,7 +5335,7 @@ body.apb-lock { overflow: hidden !important; }
         }
         if (aplicou) {
             if (prop.indexOf('secao') === 0) renderSectionsList();
-            if (prop === 'blocoImagemPequena' || prop === 'blocoTextoLadoAtivo' || prop === 'blocoImgLadoAtivo' || prop === 'secaoFundoAtivo' || prop === 'blocoEstilo' || prop === 'blocoBtnCorAtivo' || prop === 'blocoEtapasCorAtivo') renderInspector();
+            if (prop === 'blocoImagemPequena' || prop === 'blocoTextoLadoAtivo' || prop === 'blocoImgLadoAtivo' || prop === 'secaoFundoAtivo' || prop === 'secaoPreset' || prop === 'secaoTipoFundo' || prop === 'blocoEstilo' || prop === 'blocoBtnCorAtivo' || prop === 'blocoEtapasCorAtivo') renderInspector();
             marcarSujo();
             agendarCanvas();
         }
@@ -5042,6 +5541,13 @@ body.apb-lock { overflow: hidden !important; }
         else if (acao === 'add-texto') acaoAdicionarBloco('texto', sec.id);
         else if (acao === 'add-imagem') acaoAdicionarBloco('imagem', sec.id);
         else if (acao === 'add-link') acaoAdicionarBloco('link', sec.id);
+        else if (acao === 'upload-fundo') escolherImagemFundoSecao(sec.id);
+        else if (acao === 'remover-fundo-imagem') {
+            registrar(function () {
+                sec.fundoImagem = '';
+                if (sec.fundoTipo === 'imagem') sec.fundoTipo = '';
+            });
+        }
     }
 
     function aplicarAcaoBloco(acao, idBloco) {
@@ -5145,11 +5651,29 @@ body.apb-lock { overflow: hidden !important; }
             if (campoAtivo && refs.fmtbar.classList.contains('apb-visivel')) posicionarFmtbar(campoAtivo);
         });
 
-        refs.fmtbar.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        refs.fmtbar.addEventListener('mousedown', function (e) {
+            const controle = e.target.closest ? e.target.closest('[data-fmt-fonte],[data-fmt-cor],.apb-fmt-cor') : null;
+            if (controle) {
+                salvarSelecaoFmt();
+                return;
+            }
+            e.preventDefault();
+        });
         refs.fmtbar.addEventListener('click', function (e) {
             const btn = e.target.closest('[data-cmd]');
             if (!btn) return;
             aplicarComando(btn.dataset.cmd);
+        });
+        refs.fmtbar.addEventListener('change', function (e) {
+            const fonte = e.target.closest ? e.target.closest('[data-fmt-fonte]') : null;
+            if (fonte) { aplicarFonteTexto(fonte.value); return; }
+            const cor = e.target.closest ? e.target.closest('[data-fmt-cor]') : null;
+            if (cor) aplicarCorTexto(cor.value);
+        });
+        document.addEventListener('selectionchange', function () {
+            if (!campoAtivo || !refs.fmtbar || !refs.fmtbar.classList.contains('apb-visivel')) return;
+            if (!selecaoDentro(campoAtivo)) return;
+            sincronizarFmtbar();
         });
 
         refs.pagesList.addEventListener('click', aoClicarListaPaginas);
@@ -5170,8 +5694,14 @@ body.apb-lock { overflow: hidden !important; }
                     const out = el.parentNode ? el.parentNode.querySelector('output') : null;
                     if (out) {
                         const prop = el.dataset.apbProp;
-                        const sufixo = (prop === 'blocoImagemLargura' || prop === 'blocoVideoLargura' || prop === 'blocoEtapasLargura') ? '%' : ' px';
-                        out.textContent = el.value + sufixo;
+                        const sufixos = {
+                            blocoImagemLargura: '%',
+                            blocoVideoLargura: '%',
+                            blocoEtapasLargura: '%',
+                            secaoFundoImagemSobreposicao: '%',
+                            secaoGradienteAngulo: '°'
+                        };
+                        out.textContent = el.value + (sufixos[prop] || ' px');
                     }
                 }
                 return;
@@ -5279,6 +5809,14 @@ body.apb-lock { overflow: hidden !important; }
                 imagemLadoUrlSemSrcNoFoco = false;
                 renderCanvas();
                 if (devePerguntar) perguntarImagemPequenaLado(b.id);
+            } else if (prop === 'secaoFundoImagemUrl') {
+                const s = secaoAtual();
+                if (s) {
+                    if (el.value.trim() && !s.fundoImagem) toast('Endereço de imagem inválido ou muito grande.', 'erro');
+                    el.value = /^data:/i.test(s.fundoImagem || '') ? '' : (s.fundoImagem || '');
+                }
+                renderCanvas();
+                renderInspector();
             } else if (prop === 'blocoHref') {
                 if (b) {
                     if (el.value.trim() && !b.href) toast('Endereço inválido. Use http://, https://, mailto:, tel: ou #âncora.', 'erro');
@@ -5378,6 +5916,26 @@ body.apb-lock { overflow: hidden !important; }
             toast('Preparando imagem...', 'ok', 1500);
             processarImagem(file).then(function (src) {
                 aplicarImagem(alvo, src, file.name, imagemAlvoLado, imagemAlvoAtor);
+            }).catch(function (motivo) {
+                const mensagens = {
+                    formato: 'Formato não suportado. Use PNG, JPG, WEBP ou GIF.',
+                    grande: 'A imagem é grande demais mesmo depois de reduzida. Use uma imagem menor que 4 MB.',
+                    leitura: 'Não foi possível ler o arquivo.',
+                    invalida: 'O arquivo parece não ser uma imagem válida.'
+                };
+                toast(mensagens[motivo] || 'Não foi possível usar esta imagem.', 'erro', 6000);
+            });
+        });
+
+        refs.secImgInput.addEventListener('change', function () {
+            const file = refs.secImgInput.files && refs.secImgInput.files[0];
+            const alvo = imagemFundoSecaoId;
+            refs.secImgInput.value = '';
+            imagemFundoSecaoId = null;
+            if (!file || !alvo) return;
+            toast('Preparando imagem de fundo...', 'ok', 1500);
+            processarImagem(file).then(function (src) {
+                aplicarImagemFundoSecao(alvo, src);
             }).catch(function (motivo) {
                 const mensagens = {
                     formato: 'Formato não suportado. Use PNG, JPG, WEBP ou GIF.',
@@ -5745,11 +6303,14 @@ body.apb-lock { overflow: hidden !important; }
     function secaoExportHTML(sec) {
         const ancora = sec.ancora || sec.id;
         let classes = 'sec sec--' + esc(sec.preset);
-        let estilo = '';
-        if (sec.fundo) {
-            classes += fundoEscuro(sec.fundo) ? ' sec--fundo-escuro' : ' sec--fundo-claro';
-            estilo = ' style="background:' + esc(sec.fundo) + '"';
+        if (secaoAceitaFundoAvancado(sec)) {
+            classes += ' sec--titulo-' + classeAlinhamentoSecao(sec);
         }
+        const estiloFundo = estiloFundoSecao(sec);
+        if (estiloFundo) {
+            classes += fundoEscuroSecao(sec) ? ' sec--fundo-escuro' : ' sec--fundo-claro';
+        }
+        const estilo = estiloFundo ? ' style="' + estiloFundoInline(estiloFundo) + '"' : '';
         let html = '<section class="' + classes + '" id="' + esc(ancora) + '"' + estilo + '>';
         if (sec.titulo || sec.subtitulo) {
             html += '<header class="sec-head">';
@@ -5809,6 +6370,11 @@ body.apb-lock { overflow: hidden !important; }
             '.sec--hero .blk--link .btn{background:#fff;color:#0f172a}' +
             '.sec--hero .blk--link .btn--link{background:none;color:#fff}' +
             '.sec--hero .blk--imagem figcaption{color:rgba(255,255,255,.8)}' +
+            '.sec--titulo-esquerda .sec-head{text-align:left}' +
+            '.sec--titulo-centro .sec-head{text-align:center}' +
+            '.sec--titulo-direita .sec-head{text-align:right}' +
+            '.sec--hero.sec--titulo-esquerda .sec-sub{margin-left:0;margin-right:0}' +
+            '.sec--hero.sec--titulo-direita .sec-sub{margin-left:auto;margin-right:0}' +
             '.blk{margin:0 0 18px}' +
             '.blk:last-child{margin-bottom:0}' +
             '.blk--texto,.blk--lista{font-size:1.03rem}' +
@@ -5927,7 +6493,9 @@ body.apb-lock { overflow: hidden !important; }
             '.sec--fundo-claro .sec-sub,.sec--fundo-claro .blk--imagem figcaption{color:rgba(15,23,42,.75)}' +
             '.sec--fundo-claro .blk--texto,.sec--fundo-claro .blk--lista,.sec--fundo-claro .blk--citacao,.sec--fundo-claro .blk--imagem-texto .blk-img-texto-conteudo{color:#1e293b}' +
             '.sec--fundo-claro .blk--citacao{background:rgba(15,23,42,.06);border-left-color:var(--primary)}' +
-            '.sec--fundo-claro .blk--link .btn--link{color:var(--primary)}' +
+            '.sec--fundo-claro .blk--link .btn{background:var(--primary);color:#fff}' +
+            '.sec--fundo-claro .blk--link .btn--link{background:none;color:var(--primary)}' +
+            '.sec--fundo-claro .blk--imagem .img-ampliar,.sec--fundo-claro .blk-img-lado .img-ampliar{color:var(--primary)}' +
             '.sec--fundo-escuro .sec-dobra-btn{background:rgba(30,41,59,.92);border-color:rgba(255,255,255,.3);color:#f8fafc;box-shadow:none}' +
             '.sec--fundo-escuro .sec-dobra-btn:hover{color:#fff;border-color:#fff}' +
             '.sec--fundo-claro .sec-dobra-btn{background:rgba(255,255,255,.94);border-color:rgba(15,23,42,.18);color:#0f172a;box-shadow:0 2px 8px rgba(15,23,42,.08)}' +
