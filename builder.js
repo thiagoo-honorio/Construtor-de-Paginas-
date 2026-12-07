@@ -49,6 +49,12 @@
     let selecao = { tipo: 'pagina', id: null };
     let aberto = false;
     let previa = false;
+    let previaPaginaId = null;
+    let previaLargura = 'configurada';
+    let previaExpandida = false;
+    let previaUltimoHtml = '';
+    let previaHashPendente = '';
+    const documentosPontePrevia = new WeakSet();
     let sujo = false;
     let ultimoSalvoEm = null;
     let timerAuto = null;
@@ -59,6 +65,7 @@
     let imagemAlvoId = null;
     let imagemAlvoLado = false;
     let imagemAlvoAtor = null;
+    let imagemAlvoAtorSlot = 1;
     let imagemFundoSecaoId = null;
     let imagemUrlSemSrcNoFoco = false;
     let imagemLadoUrlSemSrcNoFoco = false;
@@ -271,6 +278,27 @@
             ';--ator-soft:' + corRgba(item.cor, 0.08) + ';';
     }
 
+    function camposImagemAtor(slot) {
+        const n = Math.min(3, Math.max(1, parseInt(slot, 10) || 1));
+        return { imagem: n === 1 ? 'imagem' : 'imagem' + n, legenda: n === 1 ? 'legenda' : 'legenda' + n, slot: n };
+    }
+
+    function campoAtorEfetivo(campo, slot) {
+        if (campo === 'imagem' || campo === 'legenda') return camposImagemAtor(slot)[campo];
+        return campo;
+    }
+
+    function slotsImagemAtor(item) {
+        if (!item) return [];
+        const slots = [];
+        [1, 2, 3].forEach(function (n) {
+            const c = camposImagemAtor(n);
+            const src = urlImagemSegura(item[c.imagem]);
+            if (src) slots.push({ slot: n, src: src, legenda: texto(item[c.legenda], 300) || '' });
+        });
+        return slots;
+    }
+
     // Link opcional do ator. Mesmo HTML na prévia e na exportação.
     function linkAtorHTML(item, canvas) {
         const href = urlSegura(item && item.url);
@@ -282,49 +310,61 @@
             esc((item && item.textoLink) || 'Saiba mais') + '</a>';
     }
 
-    function idLightboxAtor(item, blocoId) {
-        return 'ampliar-ator-' + String(blocoId || '').replace(/[^a-zA-Z0-9_-]/g, '') + '-' +
+    function idLightboxAtor(item, blocoId, slot) {
+        const base = 'ampliar-ator-' + String(blocoId || '').replace(/[^a-zA-Z0-9_-]/g, '') + '-' +
             String((item && item.id) || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        const n = Math.min(3, Math.max(1, parseInt(slot, 10) || 1));
+        return n === 1 ? base : base + '-' + n;
     }
 
-    // Miniatura recolhida: mesma imagem da jornada, clicável no exportado via lightbox :target.
+    // Até 3 miniaturas lado a lado na jornada recolhida; cada uma abre seu próprio lightbox.
     function atorPreviewHTML(item, canvas, blocoId) {
-        const src = urlImagemSegura(item && item.imagem);
-        if (!src) return '';
-        const legenda = item && item.legenda ? esc(item.legenda) : '';
-        const img = '<img src="' + esc(src) + '" alt="' + (legenda || 'Prévia da jornada do ator') + '" loading="lazy">';
-        const rotulo = '<span>Clique na imagem para ampliar</span>';
-        if (canvas) {
-            return '<span class="apb-ator-preview" title="Clique para ampliar a jornada">' + img + rotulo + '</span>';
-        }
-        return '<a class="blk-ator-preview" href="#' + idLightboxAtor(item, blocoId) + '" aria-label="Ampliar a jornada">' + img + rotulo + '</a>';
+        const slots = slotsImagemAtor(item);
+        if (!slots.length) return '';
+        const minis = slots.map(function (s) {
+            const rotuloLegenda = s.legenda ? esc(s.legenda) : '';
+            const img = '<img src="' + esc(s.src) + '" alt="' + (rotuloLegenda || 'Imagem ' + s.slot + ' da jornada do ator') + '" loading="lazy">';
+            const detalhes = (rotuloLegenda ? '<span class="' + (canvas ? 'apb-ator-mini-legenda' : 'blk-ator-mini-legenda') + '">' + rotuloLegenda + '</span>' : '') +
+                '<span class="' + (canvas ? 'apb-ator-mini-ampliar' : 'blk-ator-mini-ampliar') + '">Ampliar</span>';
+            if (canvas) {
+                return '<span class="apb-ator-preview" title="Imagem ' + s.slot + ' — clique para ampliar">' + img + detalhes + '</span>';
+            }
+            return '<a class="blk-ator-preview" href="#' + idLightboxAtor(item, blocoId, s.slot) +
+                '" aria-label="Ampliar imagem ' + s.slot + '">' + img + detalhes + '</a>';
+        }).join('');
+        return '<span class="' + (canvas ? 'apb-ator-previews' : 'blk-ator-previews') + '">' + minis + '</span>';
     }
 
-    // Miniatura da jornada dentro do conteúdo: no canvas é só visual; na exportação abre o lightbox.
+    // Jornada aberta: as 3 imagens ficam pequenas e lado a lado, cada uma com legenda própria.
     function atorJornadaHTML(item, canvas, blocoId) {
-        const src = urlImagemSegura(item && item.imagem);
-        if (!src) return '';
-        const legenda = item.legenda ? esc(item.legenda) : '';
-        const img = '<img src="' + esc(src) + '" alt="' + (legenda || 'Jornada do ator') + '" loading="lazy">';
-        if (canvas) {
-            return '<figure class="apb-ator-jornada">' + img +
-                (legenda ? '<figcaption>' + legenda + '</figcaption>' : '') +
-                '<span class="apb-ator-ampliar">Clique na imagem para ampliar</span></figure>';
-        }
-        return '<figure class="blk-ator-jornada">' +
-            '<a class="blk-ator-ampliar" href="#' + idLightboxAtor(item, blocoId) + '" aria-label="Ampliar a jornada">' + img +
-            '<span>Clique na imagem para ampliar</span></a>' +
-            (legenda ? '<figcaption>' + legenda + '</figcaption>' : '') + '</figure>';
+        const slots = slotsImagemAtor(item);
+        if (!slots.length) return '';
+        const figuras = slots.map(function (s) {
+            const rotuloLegenda = s.legenda ? esc(s.legenda) : '';
+            const img = '<img src="' + esc(s.src) + '" alt="' + (rotuloLegenda || 'Imagem ' + s.slot + ' da jornada do ator') + '" loading="lazy">';
+            if (canvas) {
+                return '<figure class="apb-ator-jornada">' + img +
+                    (rotuloLegenda ? '<figcaption>' + rotuloLegenda + '</figcaption>' : '') +
+                    '<span class="apb-ator-ampliar">Clique para ampliar</span></figure>';
+            }
+            return '<figure class="blk-ator-jornada">' +
+                '<a class="blk-ator-ampliar" href="#' + idLightboxAtor(item, blocoId, s.slot) +
+                '" aria-label="Ampliar imagem ' + s.slot + '">' + img + '<span>Clique para ampliar</span></a>' +
+                (rotuloLegenda ? '<figcaption>' + rotuloLegenda + '</figcaption>' : '') + '</figure>';
+        }).join('');
+        return '<div class="' + (canvas ? 'apb-ator-jornadas' : 'blk-ator-jornadas') + '">' + figuras + '</div>';
     }
 
     function atorLightboxHTML(item, blocoId) {
-        const src = urlImagemSegura(item && item.imagem);
-        if (!src) return '';
-        return '<div class="img-lightbox" id="' + idLightboxAtor(item, blocoId) + '" role="dialog" aria-label="Jornada ampliada">' +
-            '<a class="img-lightbox-fechar" href="#" aria-label="Fechar imagem ampliada">×</a>' +
-            '<img src="' + esc(src) + '" alt="' + esc(item.legenda || 'Jornada do ator') + '">' +
-            (item.legenda ? '<p class="img-lightbox-legenda">' + esc(item.legenda) + '</p>' : '') +
-            '</div>';
+        return slotsImagemAtor(item).map(function (s) {
+            const rotuloLegenda = s.legenda ? esc(s.legenda) : '';
+            return '<div class="img-lightbox" id="' + idLightboxAtor(item, blocoId, s.slot) +
+                '" role="dialog" aria-label="Imagem ' + s.slot + ' da jornada ampliada">' +
+                '<a class="img-lightbox-fechar" href="#" aria-label="Fechar imagem ampliada">×</a>' +
+                '<img src="' + esc(s.src) + '" alt="' + (rotuloLegenda || 'Imagem ' + s.slot + ' da jornada do ator') + '">' +
+                (rotuloLegenda ? '<p class="img-lightbox-legenda">' + rotuloLegenda + '</p>' : '') +
+                '</div>';
+        }).join('');
     }
 
     // Cabeçalho do cartão: <details> nativo, com [+]/[-] trocados por CSS (sem script).
@@ -546,7 +586,7 @@
             },
             // Começa vazio: os atores são adicionados pelo painel.
             atores: { itens: [] },
-            link: { texto: 'Saiba mais', href: '', novaAba: true, estilo: 'botao', alinhamento: 'left', btnTamanho: 'medio', btnFundo: '', btnTexto: '' },
+            link: { texto: 'Saiba mais', href: '', novaAba: true, estilo: 'botao', alinhamento: 'left', btnTamanho: 'medio', btnFundo: '', btnTexto: '', textoLado: '', textoLadoAtivo: false },
             lista: { html: '<ul><li>Primeiro item</li><li>Segundo item</li></ul>', alinhamento: 'left' },
             citacao: { html: '<p>Uma ideia que merece destaque.</p>', autor: '', alinhamento: 'left' },
             divisor: {},
@@ -861,6 +901,10 @@
                     cor: cor(it.cor, ''),
                     imagem: urlImagemSegura(it.imagem),
                     legenda: texto(it.legenda, 300),
+                    imagem2: urlImagemSegura(it.imagem2),
+                    legenda2: texto(it.legenda2, 300),
+                    imagem3: urlImagemSegura(it.imagem3),
+                    legenda3: texto(it.legenda3, 300),
                     url: urlSegura(it.url),
                     textoLink: texto(it.textoLink, 80)
                 };
@@ -878,6 +922,8 @@
             b.btnTamanho = tamanhoBotaoLink(bruto.btnTamanho);
             b.btnFundo = cor(bruto.btnFundo, '');
             b.btnTexto = cor(bruto.btnTexto, '');
+            b.textoLado = sanitizarHTML(bruto.textoLado);
+            b.textoLadoAtivo = bruto.textoLadoAtivo === true;
         } else if (tipo === 'espacador') {
             b.altura = Math.min(200, Math.max(8, parseInt(bruto.altura, 10) || 32));
         }
@@ -1115,8 +1161,8 @@
 
     function salvarLocal(silencioso) {
         if (!estado) return false;
+        const json = JSON.stringify(estado);
         try {
-            const json = JSON.stringify(estado);
             const anterior = localStorage.getItem(LS_KEY);
             if (anterior && anterior !== json) localStorage.setItem(LS_BACKUP, anterior);
             localStorage.setItem(LS_KEY, json);
@@ -1127,6 +1173,23 @@
             if (!silencioso) toast('Projeto salvo neste navegador.', 'ok');
             return true;
         } catch (erro) {
+            // Sem espaço: tenta preservar pelo menos o estado atual, abrindo mão do backup.
+            const quota = erro && (erro.name === 'QuotaExceededError' || erro.code === 22 || erro.code === 1014);
+            if (quota) {
+                try {
+                    localStorage.removeItem(LS_BACKUP);
+                    localStorage.setItem(LS_KEY, json);
+                    sujo = false;
+                    ultimoSalvoEm = new Date();
+                    atualizarStatus();
+                    atualizarBackup();
+                    toast('Projeto salvo, mas sem cópia anterior: o navegador está sem espaço. Exporte o projeto em JSON e remova imagens grandes.', 'aviso', 7000);
+                    return true;
+                } catch (erro2) {
+                    notificarErroSalvar(erro2);
+                    return false;
+                }
+            }
             notificarErroSalvar(erro);
             return false;
         }
@@ -1345,7 +1408,24 @@
           <span class="apb-insert-spacer"></span>
           <button class="apb-btn apb-btn--primary" type="button" data-apb-add-secao="conteudo">+ Seção</button>
         </div>
-        <div class="apb-preview-bar"><span>Prévia da página — os controles de edição estão ocultos.</span><span class="apb-insert-spacer"></span><button class="apb-btn apb-btn--sm" id="apbSairPrevia" type="button">Voltar a editar</button></div>
+        <div class="apb-preview-bar">
+          <span>Prévia exata do HTML exportado.</span>
+          <label class="apb-preview-controle">Largura
+            <select id="apbPreviewLargura" aria-label="Largura da prévia">
+              <option value="configurada">Configurada no tema</option>
+              <option value="cheia">Janela inteira</option>
+              <option value="390">390 px · celular</option>
+              <option value="768">768 px · tablet</option>
+              <option value="1024">1024 px · desktop</option>
+            </select>
+          </label>
+          <button class="apb-btn apb-btn--sm" id="apbPreviewExpandir" type="button">Expandir tudo</button>
+          <span class="apb-insert-spacer"></span>
+          <button class="apb-btn apb-btn--sm" id="apbSairPrevia" type="button">Voltar a editar</button>
+        </div>
+        <div class="apb-preview-stage" id="apbPreviewStage">
+          <iframe class="apb-preview-frame" id="apbPreviewFrame" title="Prévia exata da página exportada"></iframe>
+        </div>
         <div class="apb-canvas" id="apbCanvas"></div>
       </main>
       <aside class="apb-right" aria-label="Propriedades"><div class="apb-insp" id="apbInspector"></div></aside>
@@ -1416,6 +1496,10 @@
             redo: document.getElementById('apbRedo'),
             canvasWrap: document.getElementById('apbCanvasWrap'),
             canvas: document.getElementById('apbCanvas'),
+            previewLargura: document.getElementById('apbPreviewLargura'),
+            previewExpandir: document.getElementById('apbPreviewExpandir'),
+            previewStage: document.getElementById('apbPreviewStage'),
+            previewFrame: document.getElementById('apbPreviewFrame'),
             inspector: document.getElementById('apbInspector'),
             fmtbar: document.getElementById('apbFmtbar'),
             exportMenu: document.getElementById('apbExportMenu'),
@@ -1462,7 +1546,8 @@
         aberto = true;
         previa = false;
         refs.root.classList.add('apb-open');
-        refs.root.classList.remove('apb-preview');
+        refs.root.classList.remove('apb-preview', 'apb-previa-cheia');
+        limparPreviewFrame();
         refs.root.setAttribute('aria-hidden', 'false');
         document.body.classList.add('apb-lock');
         atualizarBackup();
@@ -1489,19 +1574,206 @@
         document.body.classList.remove('apb-lock');
     }
 
+    function paginaDaPrevia() {
+        return paginaPorId(previaPaginaId) || paginaAtual();
+    }
+
+    function docDaPrevia() {
+        const frame = refs.previewFrame;
+        if (!frame) return null;
+        try { return frame.contentDocument || null; } catch (erro) { return null; }
+    }
+
+    function rolarPreviaParaHash(hash) {
+        if (!hash || hash === '#') return;
+        const doc = docDaPrevia();
+        if (!doc) return;
+        let id = '';
+        try { id = decodeURIComponent(hash.slice(1)); } catch (erro) { id = hash.slice(1); }
+        const alvo = id ? doc.getElementById(id) : null;
+        if (!alvo) return;
+        try {
+            if (typeof alvo.scrollIntoView === 'function') alvo.scrollIntoView();
+            else if (doc.defaultView) doc.defaultView.scrollTo(0, alvo.offsetTop || 0);
+        } catch (erro) { /* ignore */ }
+    }
+
+    // Compara o href do link com os nomes de arquivo do site sem depender de
+    // "./", "/", query, hash, codificação ou caixa — o arquivo publicado usa
+    // apenas "slug.html", mas urlSegura() só aceita caminhos com "./".
+    function normalizarHrefPrevia(valor) {
+        let v = String(valor == null ? '' : valor).trim();
+        if (!v || v.charAt(0) === '#') return null;
+        if (/^[a-z][a-z0-9+.-]*:/i.test(v)) return null;
+        let hash = '';
+        const iHash = v.indexOf('#');
+        if (iHash >= 0) {
+            hash = v.slice(iHash);
+            v = v.slice(0, iHash);
+        }
+        const iQuery = v.indexOf('?');
+        if (iQuery >= 0) v = v.slice(0, iQuery);
+        v = v.replace(/\\/g, '/').trim();
+        try { v = decodeURIComponent(v); } catch (erro) { /* mantém como está */ }
+        while (/^\.\//.test(v) || v.charAt(0) === '/') {
+            v = /^\.\//.test(v) ? v.slice(2) : v.slice(1);
+        }
+        if (!v || v.indexOf('/') >= 0) return null;
+        return { arquivo: v.toLowerCase(), hash: hash };
+    }
+
+    function limparPreviewFrame() {
+        previaPaginaId = null;
+        previaUltimoHtml = '';
+        previaHashPendente = '';
+        if (refs.root) refs.root.classList.remove('apb-previa-cheia');
+        if (refs.previewFrame) refs.previewFrame.removeAttribute('srcdoc');
+    }
+
+    function aplicarLarguraPrevia() {
+        if (!refs.previewStage) return;
+        let largura;
+        if (previaLargura === 'cheia') {
+            largura = '100%';
+        } else if (previaLargura === 'configurada') {
+            const pg = paginaDaPrevia();
+            const valor = pg && pg.tema ? parseInt(pg.tema.largura, 10) : 1080;
+            largura = Math.min(1600, Math.max(320, valor || 1080)) + 'px';
+        } else {
+            largura = parseInt(previaLargura, 10) + 'px';
+        }
+        refs.previewStage.style.width = largura;
+        refs.root.classList.toggle('apb-previa-cheia', previaLargura === 'cheia');
+    }
+
+    function atualizarBotaoExpandirPrevia() {
+        if (!refs.previewExpandir) return;
+        refs.previewExpandir.textContent = previaExpandida ? 'Recolher tudo' : 'Expandir tudo';
+    }
+
+    function renderPreviewFrame() {
+        const frame = refs.previewFrame;
+        if (!frame || !previa || !aberto) return false;
+        const pg = paginaDaPrevia();
+        if (!pg) return false;
+        aplicarLarguraPrevia();
+        const html = htmlDaPagina(pg, arquivosDoSite());
+        let recarregou = false;
+        if (html !== previaUltimoHtml) {
+            previaUltimoHtml = html;
+            frame.srcdoc = html;
+            recarregou = true;
+        }
+        atualizarBotaoExpandirPrevia();
+        return recarregou;
+    }
+
+    function alternarExpandirPrevia() {
+        previaExpandida = !previaExpandida;
+        const doc = docDaPrevia();
+        if (doc) {
+            Array.prototype.forEach.call(doc.querySelectorAll('details'), function (detalhe) {
+                detalhe.open = previaExpandida;
+            });
+        }
+        atualizarBotaoExpandirPrevia();
+    }
+
+    function devolverFocoPrevia() {
+        if (!aberto) return;
+        const btn = document.getElementById('apbPreview');
+        if (btn) btn.focus({ preventScroll: true });
+    }
+
+    function instalarPontePrevia() {
+        const frame = refs.previewFrame;
+        if (!frame || !previa || !aberto) return;
+        const doc = docDaPrevia();
+        if (!doc || documentosPontePrevia.has(doc)) return;
+        documentosPontePrevia.add(doc);
+
+        const mapa = arquivosDoSite();
+        const porArquivo = {};
+        Object.keys(mapa).forEach(function (id) {
+            porArquivo[String(mapa[id]).toLowerCase()] = id;
+        });
+        // O ZIP sempre grava index.html como cópia da primeira página.
+        const primeira = estado && estado.paginas && estado.paginas[0];
+        if (primeira && !porArquivo['index.html']) porArquivo['index.html'] = primeira.id;
+        Array.prototype.forEach.call(doc.querySelectorAll('a[href]'), function (link) {
+            const href = String(link.getAttribute('href') || '').trim();
+            if (!href || href.charAt(0) === '#') return;
+            const alvo = normalizarHrefPrevia(href);
+            const paginaId = alvo ? porArquivo[alvo.arquivo] : null;
+            if (paginaId) {
+                link.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    const atual = paginaDaPrevia();
+                    const mesma = !!(atual && atual.id === paginaId);
+                    previaPaginaId = paginaId;
+                    previaHashPendente = alvo.hash || '';
+                    const recarregou = renderPreviewFrame();
+                    if (!mesma || recarregou) return;
+                    const destino = previaHashPendente;
+                    previaHashPendente = '';
+                    if (destino) {
+                        rolarPreviaParaHash(destino);
+                    } else {
+                        try { if (doc.defaultView) doc.defaultView.scrollTo(0, 0); } catch (erro) { /* ignore */ }
+                    }
+                });
+                return;
+            }
+            link.addEventListener('click', function (e) {
+                e.preventDefault();
+                try { window.open(link.href, '_blank', 'noopener'); } catch (erro) { /* ignore */ }
+            });
+        });
+
+        doc.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                sairDaPrevia();
+                devolverFocoPrevia();
+            }
+        });
+
+        if (previaExpandida) {
+            Array.prototype.forEach.call(doc.querySelectorAll('details'), function (detalhe) {
+                detalhe.open = true;
+            });
+        }
+        if (previaHashPendente) {
+            const hash = previaHashPendente;
+            previaHashPendente = '';
+            rolarPreviaParaHash(hash);
+        }
+    }
+
     function alternarPrevia() {
         previa = !previa;
         refs.root.classList.toggle('apb-preview', previa);
         aplicarEditabilidade();
-        if (previa) refs.canvasWrap.scrollTop = 0;
         esconderFmtbar();
+        if (previa) {
+            flushEdicao();
+            flushInsp();
+            previaPaginaId = paginaAtual() ? paginaAtual().id : null;
+            previaLargura = refs.previewLargura ? refs.previewLargura.value : 'configurada';
+            refs.canvasWrap.scrollTop = 0;
+            renderPreviewFrame();
+            if (refs.previewFrame) refs.previewFrame.focus({ preventScroll: true });
+        } else {
+            limparPreviewFrame();
+        }
     }
 
     function sairDaPrevia() {
         if (!previa) return;
         previa = false;
-        refs.root.classList.remove('apb-preview');
+        refs.root.classList.remove('apb-preview', 'apb-previa-cheia');
         aplicarEditabilidade();
+        limparPreviewFrame();
     }
 
     function aplicarEditabilidade() {
@@ -1535,6 +1807,7 @@
         renderPagesList();
         renderSectionsList();
         renderCanvas();
+        if (previa) renderPreviewFrame();
         renderInspector();
         atualizarBotoesHist();
         atualizarStatus();
@@ -1552,11 +1825,12 @@
 
     function renderPagesList() {
         if (!refs.pagesList) return;
+        const arquivos = arquivosDoSite();
         refs.pagesList.innerHTML = estado.paginas.map(function (p) {
             const ativo = p.id === estado.atualId ? ' apb-ativo' : '';
             return '<li class="apb-list-item' + ativo + '" data-apb-pagina="' + esc(p.id) + '" role="button" tabindex="0">' +
                 '<div class="apb-li-main"><span class="apb-li-name">' + esc(p.nome) + '</span>' +
-                '<span class="apb-li-sub">' + p.secoes.length + ' seção(ões) · ' + esc(p.slug) + '.html</span></div>' +
+                '<span class="apb-li-sub">' + p.secoes.length + ' seção(ões) · ' + esc(arquivos[p.id] || (p.slug + '.html')) + '</span></div>' +
                 '<div class="apb-li-actions">' +
                 '<button class="apb-mini" type="button" data-apb-pagina-acao="dup" title="Duplicar página" aria-label="Duplicar página">⧉</button>' +
                 '<button class="apb-mini" type="button" data-apb-pagina-acao="del" title="Excluir página" aria-label="Excluir página" data-perigo>×</button>' +
@@ -1655,11 +1929,9 @@
                 const ladoTexto = b.textoLadoAtivo === true;
                 const ladoImagem = b.imgLadoAtivo === true;
                 const lado = ladoTexto || ladoImagem;
-                const figuraAberta = (pequena || lado)
-                    ? '<figure' + (pequena ? ' class="apb-figura-pequena"' : '') + ' style="width:' + b.largura + '%">'
-                    : '<figure>';
-                const larguraImg = (pequena || lado) ? 100 : b.largura;
-                const figura = figuraAberta + '<img src="' + esc(b.src) + '" alt="' + esc(b.alt) + '" loading="lazy" style="width:' + larguraImg + '%">' +
+                // Mesmo modelo da exportação: a largura vai na figura e a imagem preenche a coluna.
+                const figuraAberta = '<figure' + (pequena ? ' class="apb-figura-pequena"' : '') + ' style="width:' + b.largura + '%">';
+                const figura = figuraAberta + '<img src="' + esc(b.src) + '" alt="' + esc(b.alt) + '" loading="lazy" style="width:100%">' +
                     '<figcaption data-apb-field="legenda" data-single-line="1" data-placeholder="Legenda (opcional)">' + esc(b.legenda) + '</figcaption>' +
                     (pequena ? '<a class="apb-img-ampliar" href="#" data-apb-ampliar="' + esc(b.id) + '">Clique para ampliar a imagem</a>' : '') +
                     '</figure>';
@@ -1741,8 +2013,15 @@
             const estilo = botao ? estiloBotaoLink(b) : '';
             const href = urlSegura(b.href) || '#';
             const alvo = b.novaAba ? ' target="_blank" rel="noopener noreferrer"' : '';
-            conteudo = '<a class="' + classe + '"' + (estilo ? ' style="' + estilo + '"' : '') +
+            const linkHTML = '<a class="' + classe + '"' + (estilo ? ' style="' + estilo + '"' : '') +
                 ' href="' + esc(href) + '"' + alvo + ' data-apb-field="texto" data-single-line="1">' + esc(b.texto) + '</a>';
+            if (b.textoLadoAtivo === true) {
+                conteudo = '<div class="apb-link-lado">' + linkHTML +
+                    '<div class="apb-rich apb-link-lado-texto" data-apb-field="textoLado" data-placeholder="Escreva o texto ao lado do botão...">' +
+                    sanitizarHTML(b.textoLado) + '</div></div>';
+            } else {
+                conteudo = linkHTML;
+            }
         } else if (b.tipo === 'divisor') {
             conteudo = '<hr>';
         } else if (b.tipo === 'espacador') {
@@ -2107,6 +2386,21 @@
             const linhas = itens.map(function (item, indice) {
                 const id = esc(item.id);
                 const rotulo = item.titulo || 'Ator ' + (indice + 1);
+                const slotsImg = [1, 2, 3].map(function (n) {
+                    const c = camposImagemAtor(n);
+                    const src = item[c.imagem] || '';
+                    const leg = item[c.legenda] || '';
+                    return '<div class="apb-ator-img-slot">' +
+                        '<div class="apb-ator-img-slot-head"><strong>Imagem ' + n + '</strong>' +
+                        (src ? '<span class="apb-tag">preenchida</span>' : '<span class="apb-hint">opcional</span>') + '</div>' +
+                        '<div class="apb-field"><label>Endereço da imagem ' + n + '</label>' +
+                        '<input class="apb-input" type="text" data-apb-ator-campo="imagem" data-apb-ator-slot="' + n + '" data-apb-ator-id="' + id + '" value="' + esc(src) + '" placeholder="https://... ou endereço data:image" aria-label="Imagem ' + n + ' da jornada do ator ' + (indice + 1) + '"></div>' +
+                        '<div class="apb-menu-row-btns"><button class="apb-btn apb-btn--sm" type="button" data-apb-ator-imagem="' + id + '" data-apb-ator-slot="' + n + '">Enviar imagem ' + n + '</button>' +
+                        (src ? '<button class="apb-btn apb-btn--sm" type="button" data-apb-ator-acao="img-del" data-apb-ator-slot="' + n + '" data-apb-ator-id="' + id + '">Remover</button>' : '') + '</div>' +
+                        '<div class="apb-field"><label>Legenda ' + n + '</label>' +
+                        '<input class="apb-input" type="text" data-apb-ator-campo="legenda" data-apb-ator-slot="' + n + '" data-apb-ator-id="' + id + '" value="' + esc(leg) + '" placeholder="Ex.: Etapas da jornada" aria-label="Legenda ' + n + ' da jornada do ator ' + (indice + 1) + '"></div>' +
+                        '</div>';
+                }).join('');
                 return '<div class="apb-ator-card" data-apb-ator-item="' + id + '">' +
                     '<div class="apb-ator-editor-head"><strong>Ator ' + (indice + 1) + '</strong>' +
                     '<div class="apb-menu-row-btns">' +
@@ -2122,13 +2416,9 @@
                     '<div class="apb-ator-cor-row"><input class="apb-input" type="color" data-apb-ator-campo="cor" data-apb-ator-id="' + id + '" value="' + esc(item.cor || corTema) + '" aria-label="Cor do ator ' + (indice + 1) + '">' +
                     (item.cor ? '<button class="apb-btn apb-btn--sm" type="button" data-apb-ator-acao="cor-tema" data-apb-ator-id="' + id + '">Usar cor do tema</button>' : '') +
                     '</div><span class="apb-hint">Sem cor própria, o cartão usa a cor principal da página. O texto se ajusta para manter contraste.</span></div>' +
-                    '<div class="apb-field"><label>Imagem da jornada</label>' +
-                    '<input class="apb-input" type="text" data-apb-ator-campo="imagem" data-apb-ator-id="' + id + '" value="' + esc(item.imagem || '') + '" placeholder="https://... ou endereço data:image" aria-label="Imagem da jornada do ator ' + (indice + 1) + '">' +
-                    '<div class="apb-menu-row-btns"><button class="apb-btn apb-btn--sm" type="button" data-apb-ator-imagem="' + id + '">Enviar imagem do computador</button>' +
-                    (item.imagem ? '<button class="apb-btn apb-btn--sm" type="button" data-apb-ator-acao="img-del" data-apb-ator-id="' + id + '">Remover imagem</button>' : '') +
-                    '</div><span class="apb-hint">A miniatura abre ampliada no site exportado. Imagens do computador são embutidas no HTML.</span></div>' +
-                    '<div class="apb-field"><label>Legenda da imagem</label>' +
-                    '<input class="apb-input" type="text" data-apb-ator-campo="legenda" data-apb-ator-id="' + id + '" value="' + esc(item.legenda || '') + '" placeholder="Ex.: Etapas da jornada" aria-label="Legenda da jornada do ator ' + (indice + 1) + '"></div>' +
+                    '<div class="apb-field"><label>Imagens da jornada (até 3)</label>' +
+                    '<div class="apb-ator-img-slots">' + slotsImg + '</div>' +
+                    '<span class="apb-hint">As imagens aparecem pequenas, lado a lado. Cada uma pode ser ampliada no site exportado e ter legenda própria.</span></div>' +
                     '<div class="apb-field"><label>Endereço (URL) — opcional</label>' +
                     '<input class="apb-input" type="text" data-apb-ator-campo="url" data-apb-ator-id="' + id + '" value="' + esc(item.url || '') + '" placeholder="https://..." aria-label="Endereço do ator ' + (indice + 1) + '"></div>' +
                     '<div class="apb-field"><label>Texto do link</label>' +
@@ -2139,7 +2429,7 @@
                     '</div>';
             });
             especifico = '<div class="apb-insp-head">Atores <span class="apb-tag">' + itens.length + '/' + LIMITES.itensAtores + '</span></div>' +
-                '<p class="apb-hint">Cada ator vira um cartão com [+] / [-]: o texto fica ao lado. Com a jornada recolhida aparece uma miniatura que abre ampliada no site exportado, sem JavaScript.</p>' +
+                '<p class="apb-hint">Cada ator vira um cartão com [+] / [-]: o texto fica ao lado. Até 3 imagens por ator aparecem lado a lado, cada uma com sua legenda e ampliação no site exportado, sem JavaScript.</p>' +
                 '<div class="apb-divider"></div>' +
                 '<div class="apb-ator-editor">' + (linhas || '<p class="apb-hint">Nenhum ator ainda. Comece adicionando o primeiro.</p>') + '</div>' +
                 '<button class="apb-btn apb-btn--sm" type="button" data-apb-ator-acao="add">+ Adicionar ator</button>' +
@@ -2213,6 +2503,10 @@
                                 '<p class="apb-hint">As cores escolhidas aparecem no editor e na exportação e substituem as cores automáticas do tema.</p>'
                             : '<p class="apb-hint">Sem personalizar, o botão usa a cor principal do tema e se ajusta a fundos escuros.</p>')
                     : '<p class="apb-hint">Tamanho e cor de botão valem quando o Estilo for “Botão”.</p>') +
+                campo('Texto ao lado', 'blocoTextoLadoAtivo', b.textoLadoAtivo === true, { tipo: 'checkbox' }) +
+                (b.textoLadoAtivo
+                    ? '<p class="apb-hint">Digite o texto diretamente ao lado do botão, aqui no canvas. No celular ele desce para baixo.</p>'
+                    : '') +
                 campo('Abrir em nova aba', 'blocoNovaAba', b.novaAba, { tipo: 'checkbox' }) +
                 campo('Alinhamento', 'blocoAlinhamento', b.alinhamento, { tipo: 'select', opcoes: alinhamentos });
         } else if (b.tipo === 'espacador') {
@@ -2378,6 +2672,10 @@
         flushEdicao();
         flushInsp();
         estado.atualId = id;
+        if (previa) {
+            previaPaginaId = id;
+            previaHashPendente = '';
+        }
         selecao = { tipo: 'pagina', id: null };
         marcarSujo();
         renderTudo();
@@ -2585,10 +2883,11 @@
         });
     }
 
-    function escolherImagem(id, lado, atorId) {
+    function escolherImagem(id, lado, atorId, slotAtor) {
         imagemAlvoId = id || (selecao.tipo === 'bloco' ? selecao.id : null);
         imagemAlvoLado = !!lado;
         imagemAlvoAtor = atorId || null;
+        imagemAlvoAtorSlot = camposImagemAtor(slotAtor).slot;
         if (!imagemAlvoId) {
             toast('Selecione um bloco de imagem primeiro.', 'aviso');
             return;
@@ -2719,17 +3018,21 @@
         });
     }
 
-    function aplicarImagem(id, src, nomeArquivo, lado, atorId) {
+    function aplicarImagem(id, src, nomeArquivo, lado, atorId, slotAtor) {
         const b = acharBloco(id);
         if (!b) return;
         const alvoAtor = atorId || null;
+        const cAtor = camposImagemAtor(slotAtor);
         imagemAlvoAtor = null;
+        imagemAlvoAtorSlot = 1;
         registrar(function () {
             if (alvoAtor && b.tipo === 'atores' && Array.isArray(b.itens)) {
                 const item = b.itens.find(function (it) { return it.id === alvoAtor; });
                 if (item) {
-                    item.imagem = src;
-                    if (!item.legenda) item.legenda = texto(String(nomeArquivo || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' '), 200);
+                    item[cAtor.imagem] = src;
+                    if (!item[cAtor.legenda]) {
+                        item[cAtor.legenda] = texto(String(nomeArquivo || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' '), 200);
+                    }
                 }
             } else if (lado) {
                 b.imgLadoSrc = src;
@@ -3116,6 +3419,9 @@
                     if (!secaoAceitaFundoAvancado(s)) return false;
                     const tipo = TIPOS_FUNDO_SECAO.indexOf(v) >= 0 ? v : '';
                     s.fundoTipo = tipo;
+                    // Voltar ao estilo da seção também descarta a cor sólida: sem isso,
+                    // tipoFundoSecao() cairia no fallback e o seletor voltaria para "Cor sólida".
+                    if (tipo === '') s.fundo = '';
                     if (tipo === 'cor' && !s.fundo) s.fundo = '#ffffff';
                     if (tipo === 'degrade') {
                         if (!s.gradienteCor1) s.gradienteCor1 = pg.tema.primaria;
@@ -3229,6 +3535,10 @@
                 aplicarModoPequena(b, valor);
                 return true;
             case 'blocoTextoLadoAtivo':
+                if (b.tipo === 'link') {
+                    b.textoLadoAtivo = !!valor;
+                    return true;
+                }
                 aplicarTextoLado(b, valor);
                 return true;
             case 'blocoImgLadoAtivo':
@@ -3389,6 +3699,7 @@
         const item = b.itens.find(function (it) { return it.id === el.dataset.apbAtorId; });
         if (!item) return;
         const campo = el.dataset.apbAtorCampo;
+        const campoEfetivo = campoAtorEfetivo(campo, el.dataset.apbAtorSlot);
         const limites = { titulo: 120, descricao: 600, legenda: 300, textoLink: 80 };
         if (!Object.prototype.hasOwnProperty.call(limites, campo) && campo !== 'url' && campo !== 'imagem' && campo !== 'cor') return;
         if (antesInsp === null) antesInsp = snapshot();
@@ -3399,17 +3710,17 @@
                 if (segura) item.url = segura;
             }
         } else if (campo === 'imagem') {
-            item.imagem = urlImagemSegura(el.value);
+            item[campoEfetivo] = urlImagemSegura(el.value);
         } else if (campo === 'cor') {
             item.cor = cor(el.value, '');
         } else {
-            item[campo] = texto(el.value, limites[campo]);
+            item[campoEfetivo] = texto(el.value, limites[campo]);
         }
         marcarSujo();
         agendarCanvas();
     }
 
-    function acaoAtor(acao, id) {
+    function acaoAtor(acao, id, slot) {
         const b = blocoAtual();
         if (!b || b.tipo !== 'atores') return;
         if (!Array.isArray(b.itens)) b.itens = [];
@@ -3422,7 +3733,8 @@
             registrar(function () {
                 itens.push({
                     id: uid('at'), titulo: 'Novo ator', descricao: '', cor: '',
-                    imagem: '', legenda: '', url: '', textoLink: ''
+                    imagem: '', legenda: '', imagem2: '', legenda2: '', imagem3: '', legenda3: '',
+                    url: '', textoLink: ''
                 });
             });
             return;
@@ -3438,7 +3750,8 @@
             return;
         }
         if (acao === 'img-del') {
-            registrar(function () { itens[i].imagem = ''; });
+            const c = camposImagemAtor(slot);
+            registrar(function () { itens[i][c.imagem] = ''; });
             return;
         }
         const j = i + (acao === 'up' ? -1 : 1);
@@ -3541,7 +3854,16 @@
 
         $('apbClose').addEventListener('click', fechar);
         $('apbPreview').addEventListener('click', alternarPrevia);
-        $('apbSairPrevia').addEventListener('click', sairDaPrevia);
+        $('apbSairPrevia').addEventListener('click', function () {
+            sairDaPrevia();
+            devolverFocoPrevia();
+        });
+        refs.previewLargura.addEventListener('change', function () {
+            previaLargura = this.value;
+            aplicarLarguraPrevia();
+        });
+        refs.previewExpandir.addEventListener('click', alternarExpandirPrevia);
+        refs.previewFrame.addEventListener('load', instalarPontePrevia);
         refs.undo.addEventListener('click', function () { flushEdicao(); flushInsp(); desfazer(); });
         refs.redo.addEventListener('click', function () { flushEdicao(); flushInsp(); refazer(); });
 
@@ -3697,12 +4019,13 @@
                     : null;
                 if (item) {
                     const campo = ac.dataset.apbAtorCampo;
-                    if ((campo === 'url' || campo === 'imagem') && ac.value.trim() && !item[campo]) {
+                    const campoEfetivo = campoAtorEfetivo(campo, ac.dataset.apbAtorSlot);
+                    if ((campo === 'url' || campo === 'imagem') && ac.value.trim() && !item[campoEfetivo]) {
                         toast(campo === 'imagem'
                             ? 'Endereço de imagem inválido ou muito grande.'
                             : 'Endereço inválido. Use http://, https://, mailto:, tel: ou #âncora.', 'erro');
                     }
-                    if (campo === 'url' || campo === 'imagem') ac.value = item[campo] || '';
+                    if (campo === 'url' || campo === 'imagem') ac.value = item[campoEfetivo] || '';
                     renderCanvas();
                 }
                 return;
@@ -3802,7 +4125,7 @@
             if (aa) {
                 e.preventDefault();
                 flushInsp();
-                acaoAtor(aa.dataset.apbAtorAcao, aa.dataset.apbAtorId);
+                acaoAtor(aa.dataset.apbAtorAcao, aa.dataset.apbAtorId, aa.dataset.apbAtorSlot);
                 return;
             }
             const ai = e.target.closest ? e.target.closest('[data-apb-ator-imagem]') : null;
@@ -3810,7 +4133,7 @@
                 e.preventDefault();
                 flushInsp();
                 const b = blocoAtual();
-                if (b) escolherImagem(b.id, false, ai.dataset.apbAtorImagem);
+                if (b) escolherImagem(b.id, false, ai.dataset.apbAtorImagem, ai.dataset.apbAtorSlot);
                 return;
             }
             const ea = e.target.closest('[data-apb-etapa-acao]');
@@ -3885,7 +4208,7 @@
             if (!file || !alvo) return;
             toast('Preparando imagem...', 'ok', 1500);
             processarImagem(file).then(function (src) {
-                aplicarImagem(alvo, src, file.name, imagemAlvoLado, imagemAlvoAtor);
+                aplicarImagem(alvo, src, file.name, imagemAlvoLado, imagemAlvoAtor, imagemAlvoAtorSlot);
             }).catch(function (motivo) {
                 const mensagens = {
                     formato: 'Formato não suportado. Use PNG, JPG, WEBP ou GIF.',
@@ -4195,14 +4518,11 @@
                     legenda + linkAmpliar + '</figure>' +
                     colunaLado + '</div>' + lightbox + lightboxLado + '</div>';
             }
-            if (pequena) {
-                return '<div class="blk blk--imagem blk--imagem-pequena" style="text-align:' + alinhamento + '">' +
-                    '<figure style="width:' + b.largura + '%"><img src="' + esc(src) + '" alt="' + esc(b.alt) + '" loading="lazy">' +
-                    legenda + linkAmpliar + '</figure></div>' + lightbox;
-            }
-            return '<div class="blk blk--imagem" style="text-align:' + alinhamento + '">' +
-                '<figure style="width:' + b.largura + '%"><img src="' + esc(src) + '" alt="' + esc(b.alt) + '" loading="lazy">' +
-                legenda + '</figure></div>';
+            // Mesmo modelo no normal e no pequeno: a largura fica na figura e a imagem preenche.
+            const cls = pequena ? ' blk blk--imagem blk--imagem-pequena' : ' blk blk--imagem';
+            return '<div class="' + cls.trim() + '" style="text-align:' + alinhamento + '">' +
+                '<figure style="width:' + b.largura + '%"><img src="' + esc(src) + '" alt="' + esc(b.alt) + '" loading="lazy" style="width:100%">' +
+                legenda + linkAmpliar + '</figure></div>' + lightbox;
         }
         if (b.tipo === 'video') {
             const info = videoEmbed(b.url);
@@ -4255,9 +4575,14 @@
             const botao = b.estilo !== 'link';
             const classe = botao ? 'btn btn--' + tamanhoBotaoLink(b.btnTamanho) : 'btn btn--link';
             const estilo = botao ? estiloBotaoLink(b) : '';
+            const linkHTML = '<a class="' + classe + '"' + (estilo ? ' style="' + estilo + '"' : '') +
+                ' href="' + esc(href) + '"' + alvo + '>' + esc(b.texto) + '</a>';
+            const textoLado = b.textoLadoAtivo === true ? sanitizarHTML(b.textoLado) : '';
+            const temTexto = textoLado.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim().length > 0;
             return '<div class="blk blk--link" style="text-align:' + alinhamento + '">' +
-                '<a class="' + classe + '"' + (estilo ? ' style="' + estilo + '"' : '') +
-                ' href="' + esc(href) + '"' + alvo + '>' + esc(b.texto) + '</a></div>';
+                (temTexto
+                    ? '<div class="blk-link-lado">' + linkHTML + '<div class="blk-link-lado-texto">' + textoLado + '</div></div>'
+                    : linkHTML) + '</div>';
         }
         if (b.tipo === 'citacao') {
             const html = sanitizarHTML(b.html);
@@ -4384,25 +4709,36 @@
             '.blk-ator-sinal--menos{display:none}' +
             '.blk-ator[open] .blk-ator-sinal--mais{display:none}' +
             '.blk-ator[open] .blk-ator-sinal--menos{display:inline}' +
-            '.blk-ator-preview{grid-column:3;grid-row:1;display:none;align-items:center;gap:8px;padding:5px 10px 5px 5px;border:1px dashed rgba(15,23,42,.18);border-radius:6px;background:rgba(15,23,42,.02);color:inherit;text-decoration:none;cursor:zoom-in}' +
-            '.blk-ator:not([open]) .blk-ator-preview{display:flex}' +
+            '.blk-ator-previews{grid-column:3;grid-row:1;display:none;align-items:flex-start;gap:10px;flex-wrap:wrap}' +
+            '.blk-ator:not([open]) .blk-ator-previews{display:flex}' +
+            '.blk-ator-preview{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:6px;border:1px dashed rgba(15,23,42,.18);border-radius:6px;background:rgba(15,23,42,.02);color:inherit;text-decoration:none;cursor:zoom-in;width:96px;max-width:100%}' +
             '.blk-ator-preview:hover{background:rgba(15,23,42,.06)}' +
-            '.blk-ator-preview img{width:64px;height:46px;object-fit:cover;object-position:top left;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.18)}' +
+            '.blk-ator-preview img{width:82px;height:60px;object-fit:cover;object-position:top left;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.18)}' +
             '.blk-ator-preview span{font-size:.72rem;font-weight:600;opacity:.75;line-height:1.3}' +
+            '.blk-ator-mini-legenda{max-width:82px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+            '.blk-ator-mini-ampliar{color:var(--primary);text-decoration:underline}' +
+            '.blk-ator-mini-legenda{max-width:82px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+            '.blk-ator-mini-ampliar{color:var(--primary);text-decoration:underline;text-underline-offset:3px}' +
             '.blk-ator::details-content{content-visibility:visible!important;display:contents}' +
             '.blk-ator-corpo{grid-column:3;grid-row:1;display:none;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;padding:12px 16px;border-radius:4px;background:var(--ator-soft,rgba(15,23,42,.05))}' +
             '.blk-ator[open] .blk-ator-corpo{display:flex}' +
             '.blk-ator-desc{flex:1 1 240px;margin:0;font-size:.95rem;line-height:1.6;text-align:left}' +
-            '.blk-ator-jornada{flex:0 0 auto;margin:0;max-width:100%}' +
-            '.blk-ator-jornada img{display:block;width:72px;height:72px;object-fit:cover;object-position:top left;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.18)}' +
+            '.blk-ator-jornadas{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;flex:0 0 auto;max-width:100%}' +
+            '.blk-ator-jornada{flex:0 0 auto;margin:0;max-width:100%;width:96px}' +
+            '.blk-ator-jornada img{display:block;width:84px;height:84px;object-fit:cover;object-position:top left;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.18)}' +
             '.blk-ator-ampliar{display:block;margin-top:6px;color:var(--primary);font-size:.72rem;font-weight:700;text-decoration:underline;text-underline-offset:3px}' +
-            '.blk-ator-jornada figcaption{margin-top:6px;font-size:.78rem;opacity:.75}' +
+            '.blk-ator-jornada figcaption{margin-top:6px;font-size:.78rem;opacity:.75;line-height:1.3}' +
             '.blk-ator-link{flex:0 0 auto;color:var(--primary);font-size:.9rem;font-weight:700;text-decoration:underline;text-underline-offset:3px}' +
             '@media(max-width:640px){.blk-ator{grid-template-columns:1fr}' +
-            '.blk-ator-card,.blk-ator-toggle,.blk-ator-preview,.blk-ator-corpo{grid-column:1;grid-row:auto}' +
+            '.blk-ator-card,.blk-ator-toggle,.blk-ator-previews,.blk-ator-corpo{grid-column:1;grid-row:auto}' +
             '.blk-ator-toggle{min-height:30px}}' +
             '.img-lightbox-legenda{margin:14px 0 0;color:#fff;font-size:.9rem;text-align:center}' +
             '.blk--link .btn{display:inline-block;padding:12px 22px;border-radius:8px;background:var(--primary);color:#fff;font-weight:600}' +
+            '.blk-link-lado{display:inline-flex;align-items:center;gap:18px;max-width:100%;flex-wrap:nowrap;text-align:left;vertical-align:middle}' +
+            '.blk-link-lado-texto{flex:1 1 240px;min-width:0;max-width:40em;color:var(--fg);font-size:1rem;line-height:1.65}' +
+            '.blk-link-lado>.btn{flex:0 0 auto;white-space:nowrap}' +
+            '.blk-link-lado-texto p{margin:0 0 10px}' +
+            '.blk-link-lado-texto p:last-child{margin-bottom:0}' +
             '.blk--link .btn--pequeno{padding:8px 14px;font-size:.9rem}' +
             '.blk--link .btn--medio{padding:12px 22px;font-size:1rem}' +
             '.blk--link .btn--grande{padding:16px 30px;font-size:1.15rem}' +
@@ -4446,7 +4782,7 @@
             '.section-menu-list{display:flex;align-items:center;gap:4px 18px;max-width:var(--max);margin:0 auto;padding:10px 24px;list-style:none;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}' +
             '.section-menu-list a{display:inline-block;padding:6px 2px;font-size:.9rem;font-weight:600;color:var(--fg);border-bottom:2px solid transparent}' +
             '.section-menu-list a:hover{color:var(--primary);border-bottom-color:var(--primary)}' +
-            '@media(max-width:640px){.sec{padding:44px 0}.sec--hero{padding:64px 0}.page{padding:0 18px}.site-menu{padding:14px 18px;justify-content:flex-start}.site-nav-list{gap:2px 14px}.site-nav-list a{font-size:.9rem}.section-menu-list{padding:8px 18px;gap:2px 14px}.blk-img-texto{display:block}.blk-img-texto-conteudo{margin-top:14px}.blk-img-lado{margin-top:14px}}' +
+            '@media(max-width:640px){.sec{padding:44px 0}.sec--hero{padding:64px 0}.page{padding:0 18px}.site-menu{padding:14px 18px;justify-content:flex-start}.site-nav-list{gap:2px 14px}.site-nav-list a{font-size:.9rem}.section-menu-list{padding:8px 18px;gap:2px 14px}.blk-img-texto{display:block}.blk-img-texto-conteudo{margin-top:14px}.blk-img-lado{margin-top:14px}.blk-link-lado{flex-direction:column;align-items:flex-start;gap:10px}.blk-link-lado-texto{flex:0 0 auto;width:100%}}' +
             /* Fundo personalizado: o texto se ajusta ao contraste da cor escolhida. */
             '.sec--fundo-escuro{color:#f8fafc}' +
             '.sec--fundo-escuro .sec-title,.sec--fundo-escuro .blk--titulo h2,.sec--fundo-escuro .blk--titulo h3,.sec--fundo-escuro .blk--titulo h4{color:#fff}' +
@@ -4477,17 +4813,21 @@
             '.sec-dobra:not([open])>::details-content{content-visibility:visible!important}' +
             '.blk-ator::details-content{content-visibility:visible!important}' +
             '.blk-ator:not([open]) .blk-ator-corpo{display:flex!important}' +
-            '.blk-ator-toggle,.blk-ator-preview{display:none!important}}';
+            '.blk-ator-toggle,.blk-ator-preview,.blk-ator-previews{display:none!important}}';
     }
 
     function arquivosDoSite(paginas) {
         const lista = paginas || (estado ? estado.paginas : []) || [];
         const mapa = {};
         const usados = new Set();
-        lista.forEach(function (pg) {
+        lista.forEach(function (pg, indice) {
             const base = slugify(pg.slug || pg.nome) || 'pagina';
             let slug = base;
             let n = 2;
+            // index.html fica reservado para a cópia da primeira página no ZIP.
+            // Uma página posterior com slug "index" vira index-2.html para não
+            // sobrescrever essa cópia.
+            if (indice > 0 && slug === 'index') slug = base + '-' + n++;
             while (usados.has(slug)) {
                 slug = base + '-' + n;
                 n += 1;
