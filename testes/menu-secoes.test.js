@@ -84,6 +84,7 @@ async function cenarioAntigo(url) {
       var est = window.APB.estado();
       var pg = est.paginas[0];
       out.estilo = pg.menuSecoes && pg.menuSecoes.estilo;
+      out.secoesExpandidasPadrao = pg.secoesExpandidas;
       out.temMenuEstiloSite = !!(est.menu && est.menu.estilo);
       document.querySelector('[data-apb-pagina]').click();
       await sleep(250);
@@ -106,6 +107,8 @@ async function cenarioAntigo(url) {
       var html = window.APB.exportarHTML(0);
       out.exportClassePadrao = html.indexOf('class="section-menu menu-estilo-link menu-alinhar-left') >= 0;
       out.exportGap16 = html.indexOf('--menu-gap:16px') >= 0;
+      out.exportRecolhidas = (html.match(/<details class="sec-dobra">/g) || []).length === pg.secoes.length &&
+        !/<details class="sec-dobra" open>/.test(html);
       out.exportSiteLimpo = html.indexOf('<header class="site-menu">') >= 0 && !/class="site-menu menu-/.test(html);
       out.exportSemScript = !/<script/i.test(html);
       out.exportCsp = html.indexOf("default-src 'none'") >= 0;
@@ -120,6 +123,7 @@ async function cenarioAntigo(url) {
   falhas += checks('estado', [
     ['projeto carregou', r.cond === true && !o.erro],
     ['menuSecoes ganhou estilo padrão', !!o.estilo],
+    ['seções começam recolhidas por padrão', o.secoesExpandidasPadrao === false],
     ['forma padrão link', o.estilo && o.estilo.forma === 'link'],
     ['alinhamento padrão left', o.estilo && o.estilo.alinhamento === 'left'],
     ['gap padrão 16', o.estilo && o.estilo.gap === 16],
@@ -139,6 +143,7 @@ async function cenarioAntigo(url) {
     ['canvas emite as variáveis padrão', (o.canvasStyle || '').replace(/\s/g, '').indexOf('--menu-gap:16px') >= 0],
     ['exportação usa classes padrão', o.exportClassePadrao === true],
     ['exportação usa gap 16', o.exportGap16 === true],
+    ['exportação começa com seções recolhidas', o.exportRecolhidas === true],
     ['exportação mantém o header do site limpo', o.exportSiteLimpo === true],
     ['exportação sem script', o.exportSemScript === true],
     ['exportação com CSP', o.exportCsp === true],
@@ -169,6 +174,15 @@ async function cenarioPersonalizado(url) {
       out.temMenuEstiloSite = !!(est.menu && est.menu.estilo);
       document.querySelector('[data-apb-pagina]').click();
       await sleep(250);
+      var exp = q('paginaSecoesExpandidas');
+      out.temControleExpandidas = !!exp;
+      if (exp) {
+        exp.value = 'sim';
+        exp.dispatchEvent(new Event('input', { bubbles: true }));
+        exp.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      await sleep(250);
+      out.estadoExpandidas = window.APB.estado().paginas[0].secoesExpandidas;
       var gap = q('menuSecoesGap');
       out.temControleGap = !!gap;
       if (gap) {
@@ -242,6 +256,7 @@ async function cenarioPersonalizado(url) {
         compacto.indexOf('--menu-fundo:#334455') >= 0 &&
         compacto.indexOf('--menu-hover-fundo:#223344') >= 0;
       out.exportCitacao = compacto.indexOf('background:#334455') >= 0 && compacto.indexOf('color:#f8fafc') >= 0;
+      out.exportExpandidas = (html.match(/<details class="sec-dobra" open>/g) || []).length === 2;
       out.exportSiteLimpo = html.indexOf('<header class="site-menu">') >= 0 && !/class="site-menu menu-/.test(html);
       out.exportSiteSemVars = !/class="site-menu"[^>]*--menu-gap/.test(html);
       out.exportSemScript = !/<script/i.test(html);
@@ -258,6 +273,7 @@ async function cenarioPersonalizado(url) {
       var previewCit = doc ? doc.querySelector('.blk--citacao') : null;
       out.previewCitacaoFundo = previewCit ? getComputedStyle(previewCit).backgroundColor : null;
       out.previewCitacaoTexto = previewCit ? getComputedStyle(previewCit).color : null;
+      out.previewExpandidas = !!(doc && doc.querySelectorAll('.sec-dobra[open]').length === 2);
       return out;
     })();`
   });
@@ -277,6 +293,8 @@ async function cenarioPersonalizado(url) {
     ['menu do site não ganhou estilo', o.temMenuEstiloSite === false]
   ]);
   falhas += checks('controle', [
+    ['existe controle de expansão das seções', o.temControleExpandidas === true],
+    ['escolha "expandidas" grava no estado', o.estadoExpandidas === true],
     ['existe controle de gap', o.temControleGap === true],
     ['gap aceita 0 no estado', o.estadoGapZero === 0],
     ['gap 0 aplicado no canvas', o.canvasGapZero === '0px'],
@@ -307,6 +325,7 @@ async function cenarioPersonalizado(url) {
     ['exportação com classes personalizadas', o.exportClasse === true],
     ['exportação com variáveis personalizadas', o.exportVars === true],
     ['exportação com fundo da citação', o.exportCitacao === true],
+    ['exportação começam expandidas quando configurado', o.exportExpandidas === true],
     ['exportação mantém header do site limpo', o.exportSiteLimpo === true],
     ['exportação não põe variáveis no site', o.exportSiteSemVars === true],
     ['exportação sem script', o.exportSemScript === true],
@@ -316,7 +335,8 @@ async function cenarioPersonalizado(url) {
     ['prévia com site limpo', o.previewSiteLimpo === true],
     ['prévia sem style no site', o.previewSiteStyle === null || o.previewSiteStyle === ''],
     ['prévia com fundo da citação', o.previewCitacaoFundo === 'rgb(51, 68, 85)'],
-    ['prévia com texto claro na citação', o.previewCitacaoTexto === 'rgb(248, 250, 252)']
+    ['prévia com texto claro na citação', o.previewCitacaoTexto === 'rgb(248, 250, 252)'],
+    ['prévia começa com seções expandidas', o.previewExpandidas === true]
   ]);
   falhas += checks('selo de build', conferirSelo(o));
   return falhas;

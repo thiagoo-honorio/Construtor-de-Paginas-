@@ -550,6 +550,7 @@
             nome: titulo,
             slug: slugify(titulo),
             seo: { titulo: '', descricao: '' },
+            secoesExpandidas: false,
             tema: { primaria: '#2563eb', fundo: '#ffffff', texto: '#1e293b', fonte: 'Open Sans', largura: 1080 },
             secoes: [],
             menuSecoes: { ativo: true, itens: [] },
@@ -1162,6 +1163,7 @@
                 titulo: texto(bruto.seo && bruto.seo.titulo, 160),
                 descricao: texto(bruto.seo && bruto.seo.descricao, 320)
             },
+            secoesExpandidas: bruto.secoesExpandidas === true || bruto.secoesExpandidas === 'sim',
             tema: {
                 primaria: cor(bruto.tema && bruto.tema.primaria, '#2563eb'),
                 fundo: cor(bruto.tema && bruto.tema.fundo, '#ffffff'),
@@ -2520,6 +2522,16 @@
             '<div class="apb-divider"></div>' +
             inspMenuSecoes(pg) +
             '<div class="apb-divider"></div>' +
+            '<div class="apb-insp-head">Seções na exportação</div>' +
+            campo('Como as seções começam', 'paginaSecoesExpandidas', pg.secoesExpandidas ? 'sim' : 'nao', {
+                tipo: 'select',
+                opcoes: [
+                    { v: 'nao', l: 'Ocultas, com botão Expandir (padrão)' },
+                    { v: 'sim', l: 'Expandidas, com botão Ocultar' }
+                ],
+                hint: 'Vale para todas as seções desta página na prévia e no HTML exportado. O visitante ainda pode abrir e fechar cada uma.'
+            }) +
+            '<div class="apb-divider"></div>' +
             '<div class="apb-insp-head">Adicionar</div>' +
             '<div class="apb-insp-actions">' +
             '<button class="apb-btn apb-btn--sm" type="button" data-apb-page-action="add-secao" data-preset="conteudo">+ Conteúdo</button>' +
@@ -3636,6 +3648,7 @@
                 return true;
             }
             case 'paginaSlug': pg.slug = slugify(v); return true;
+            case 'paginaSecoesExpandidas': pg.secoesExpandidas = v === 'sim'; return true;
             case 'seoTitulo': pg.seo.titulo = texto(v, 160); return true;
             case 'seoDescricao': pg.seo.descricao = texto(v, 320); return true;
             case 'menuAtivo':
@@ -4891,7 +4904,7 @@
         return '';
     }
 
-    function secaoExportHTML(sec) {
+    function secaoExportHTML(sec, expandida) {
         const ancora = sec.ancora || sec.id;
         let classes = 'sec sec--' + esc(sec.preset);
         if (secaoAceitaFundoAvancado(sec)) {
@@ -4911,7 +4924,7 @@
         }
         const blocos = sec.blocos.map(blocoExportHTML).filter(Boolean).join('');
         const conteudo = blocos || '<p class="blk blk--texto">Esta seção ainda não tem conteúdo.</p>';
-        html += '<details class="sec-dobra">' +
+        html += '<details class="sec-dobra"' + (expandida ? ' open' : '') + '>' +
             '<summary class="sec-dobra-btn" title="Ocultar ou expandir o conteúdo desta seção" aria-label="Ocultar ou expandir o conteúdo desta seção">' +
             '<span class="sec-dobra-rotulo sec-dobra-rotulo--ocultar">Ocultar</span>' +
             '<span class="sec-dobra-rotulo sec-dobra-rotulo--expandir">Expandir</span>' +
@@ -5188,7 +5201,9 @@
         if (!pg) return '';
         const titulo = pg.seo.titulo ? pg.seo.titulo : pg.nome;
         const descricao = pg.seo.descricao || '';
-        const secoes = pg.secoes.length ? pg.secoes.map(secaoExportHTML).join('') : '<section class="sec"><p class="blk blk--texto">Esta página ainda está vazia.</p></section>';
+        const secoes = pg.secoes.length ? pg.secoes.map(function (sec) {
+            return secaoExportHTML(sec, pg.secoesExpandidas === true);
+        }).join('') : '<section class="sec"><p class="blk blk--texto">Esta página ainda está vazia.</p></section>';
         const menu = menuExportHTML(pg, arquivos);
         const menuSecoes = menuSecoesExportHTML(pg);
         return '<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n' +
