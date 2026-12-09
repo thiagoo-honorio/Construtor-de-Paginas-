@@ -23,6 +23,7 @@ injeta cada fixture no `localStorage` e valida:
 - controles exclusivos do menu de seções (`menuSecoes*`), sem controles de
   aparência para o menu do site;
 - canvas, exportação e prévia exata com as classes/variáveis aplicadas;
+- fundo personalizado da citação (ligar/desligar, cor e contraste automático);
 - menu do site intacto (`apb-site-menu` sem classes ou `style` de aparência,
   `margin-left: 18px` preservado, header exportado sem variáveis);
 - exportação sem `<script>` e com CSP `default-src 'none'`;

@@ -187,6 +187,38 @@ async function cenarioPersonalizado(url) {
       }
       await sleep(300);
       out.estadoGap = window.APB.estado().paginas[0].menuSecoes.estilo.gap;
+
+      var cit = document.querySelector('[data-apb-block="b3"]');
+      out.citacaoExiste = !!cit;
+      var citBq = cit ? cit.querySelector('blockquote') : null;
+      out.citacaoFundoInicial = citBq ? getComputedStyle(citBq).backgroundColor : null;
+      if (cit) {
+        citBq.click();
+        await sleep(300);
+        out.temControleCitacaoFundo = !!q('blocoCitacaoFundoAtivo');
+        var chk = q('blocoCitacaoFundoAtivo');
+        if (chk && chk.checked) chk.click();
+        await sleep(300);
+        var desligada = window.APB.estado().paginas[0].secoes[0].blocos.filter(function (x) { return x.id === 'b3'; })[0];
+        out.citacaoDesligada = desligada ? { fundoAtivo: desligada.fundoAtivo, fundo: desligada.fundo } : null;
+        var chk2 = q('blocoCitacaoFundoAtivo');
+        if (chk2 && !chk2.checked) chk2.click();
+        await sleep(300);
+        var corFundo = q('blocoCitacaoFundo');
+        out.temControleCitacaoCor = !!corFundo;
+        if (corFundo) {
+          corFundo.value = '#334455';
+          corFundo.dispatchEvent(new Event('input', { bubbles: true }));
+          corFundo.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        await sleep(300);
+        var cit2 = document.querySelector('[data-apb-block="b3"]');
+        var bq2 = cit2 ? cit2.querySelector('blockquote') : null;
+        out.citacaoFundoFinal = bq2 ? getComputedStyle(bq2).backgroundColor : null;
+        out.citacaoCorTexto = bq2 ? getComputedStyle(bq2).color : null;
+        var finalCit = window.APB.estado().paginas[0].secoes[0].blocos.filter(function (x) { return x.id === 'b3'; })[0];
+        out.citacaoEstado = finalCit ? { fundoAtivo: finalCit.fundoAtivo, fundo: finalCit.fundo } : null;
+      }
       var nav = document.querySelector('.apb-section-menu');
       out.canvasClasse = nav ? nav.className : null;
       out.canvasStyle = nav ? nav.getAttribute('style') : null;
@@ -209,6 +241,7 @@ async function cenarioPersonalizado(url) {
         compacto.indexOf('--menu-borda-largura:3px') >= 0 &&
         compacto.indexOf('--menu-fundo:#334455') >= 0 &&
         compacto.indexOf('--menu-hover-fundo:#223344') >= 0;
+      out.exportCitacao = compacto.indexOf('background:#334455') >= 0 && compacto.indexOf('color:#f8fafc') >= 0;
       out.exportSiteLimpo = html.indexOf('<header class="site-menu">') >= 0 && !/class="site-menu menu-/.test(html);
       out.exportSiteSemVars = !/class="site-menu"[^>]*--menu-gap/.test(html);
       out.exportSemScript = !/<script/i.test(html);
@@ -222,6 +255,9 @@ async function cenarioPersonalizado(url) {
       out.previewClasse = !!(doc && doc.querySelector('.section-menu.menu-estilo-botao.menu-alinhar-right.menu-efeito-sombra'));
       out.previewSiteLimpo = !!(doc && doc.querySelector('header.site-menu:not(.menu-estilo-botao):not(.menu-estilo-pilula):not(.menu-estilo-link)'));
       out.previewSiteStyle = doc && doc.querySelector('.site-menu') ? doc.querySelector('.site-menu').getAttribute('style') : null;
+      var previewCit = doc ? doc.querySelector('.blk--citacao') : null;
+      out.previewCitacaoFundo = previewCit ? getComputedStyle(previewCit).backgroundColor : null;
+      out.previewCitacaoTexto = previewCit ? getComputedStyle(previewCit).color : null;
       return out;
     })();`
   });
@@ -246,6 +282,16 @@ async function cenarioPersonalizado(url) {
     ['gap 0 aplicado no canvas', o.canvasGapZero === '0px'],
     ['gap alterado para 24 no estado', o.estadoGap === 24]
   ]);
+  falhas += checks('citação', [
+    ['bloco de citação existe', o.citacaoExiste === true],
+    ['fundo inicial da fixture aplicado', o.citacaoFundoInicial === 'rgb(255, 221, 136)'],
+    ['existe controle de fundo da citação', o.temControleCitacaoFundo === true],
+    ['desligar limpa fundo ativo e cor', o.citacaoDesligada && o.citacaoDesligada.fundoAtivo === false && o.citacaoDesligada.fundo === ''],
+    ['religar mostra o seletor de cor', o.temControleCitacaoCor === true],
+    ['cor escolhida aplicada no canvas', o.citacaoFundoFinal === 'rgb(51, 68, 85)'],
+    ['texto fica claro em fundo escuro', o.citacaoCorTexto === 'rgb(248, 250, 252)'],
+    ['estado guarda fundo ativo e cor', o.citacaoEstado && o.citacaoEstado.fundoAtivo === true && o.citacaoEstado.fundo === '#334455']
+  ]);
   falhas += checks('canvas', [
     ['classes botao/direita/sombra', (o.canvasClasse || '').indexOf('apb-menu-estilo-botao') >= 0 && (o.canvasClasse || '').indexOf('apb-menu-alinhar-right') >= 0 && (o.canvasClasse || '').indexOf('apb-menu-efeito-sombra') >= 0],
     ['style com gap/cor', (o.canvasStyle || '').replace(/\s/g, '').indexOf('--menu-gap:24px') >= 0 && (o.canvasStyle || '').replace(/\s/g, '').indexOf('--menu-fundo:#334455') >= 0],
@@ -260,6 +306,7 @@ async function cenarioPersonalizado(url) {
   falhas += checks('exportação/prévia', [
     ['exportação com classes personalizadas', o.exportClasse === true],
     ['exportação com variáveis personalizadas', o.exportVars === true],
+    ['exportação com fundo da citação', o.exportCitacao === true],
     ['exportação mantém header do site limpo', o.exportSiteLimpo === true],
     ['exportação não põe variáveis no site', o.exportSiteSemVars === true],
     ['exportação sem script', o.exportSemScript === true],
@@ -267,7 +314,9 @@ async function cenarioPersonalizado(url) {
     ['prévia existe', o.previewExiste === true],
     ['prévia com classes personalizadas', o.previewClasse === true],
     ['prévia com site limpo', o.previewSiteLimpo === true],
-    ['prévia sem style no site', o.previewSiteStyle === null || o.previewSiteStyle === '']
+    ['prévia sem style no site', o.previewSiteStyle === null || o.previewSiteStyle === ''],
+    ['prévia com fundo da citação', o.previewCitacaoFundo === 'rgb(51, 68, 85)'],
+    ['prévia com texto claro na citação', o.previewCitacaoTexto === 'rgb(248, 250, 252)']
   ]);
   falhas += checks('selo de build', conferirSelo(o));
   return falhas;

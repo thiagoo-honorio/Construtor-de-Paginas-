@@ -588,7 +588,7 @@
             atores: { itens: [] },
             link: { texto: 'Saiba mais', href: '', novaAba: true, estilo: 'botao', alinhamento: 'left', btnTamanho: 'medio', btnFundo: '', btnTexto: '', textoLado: '', textoLadoAtivo: false },
             lista: { html: '<ul><li>Primeiro item</li><li>Segundo item</li></ul>', alinhamento: 'left' },
-            citacao: { html: '<p>Uma ideia que merece destaque.</p>', autor: '', alinhamento: 'left' },
+            citacao: { html: '<p>Uma ideia que merece destaque.</p>', autor: '', alinhamento: 'left', fundoAtivo: false, fundo: '' },
             divisor: {},
             espacador: { altura: 32 }
         }[tipo] || {};
@@ -671,6 +671,18 @@
         const partes = [0, 2, 4].map(function (i) {
             const n = Math.round(parseInt(h.slice(i, i + 2), 16) * (fator || 0.85));
             return Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+        });
+        return '#' + partes.join('');
+    }
+
+    // Mistura a cor com branco para gerar um fundo suave inicial (ex.: citação).
+    function clarearCor(hex, fator) {
+        const mistura = fator == null ? 0.9 : fator;
+        const h = cor(hex, '#2563eb').slice(1);
+        const partes = [0, 2, 4].map(function (i) {
+            const n = parseInt(h.slice(i, i + 2), 16);
+            const v = Math.round(n + (255 - n) * mistura);
+            return Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0');
         });
         return '#' + partes.join('');
     }
@@ -1015,7 +1027,11 @@
         if (tipo === 'texto' || tipo === 'lista' || tipo === 'citacao') {
             b.html = sanitizarHTML(bruto.html);
             b.alinhamento = alinhamento;
-            if (tipo === 'citacao') b.autor = texto(bruto.autor, 160);
+            if (tipo === 'citacao') {
+                b.autor = texto(bruto.autor, 160);
+                b.fundoAtivo = bruto.fundoAtivo === true;
+                b.fundo = b.fundoAtivo ? cor(bruto.fundo, '#eef2ff') : '';
+            }
             if (tipo === 'lista' && !b.html) b.html = '<ul><li>Novo item</li></ul>';
         } else if (tipo === 'titulo') {
             b.texto = texto(bruto.texto, 500) || 'Novo título';
@@ -2103,7 +2119,10 @@
         } else if (b.tipo === 'lista') {
             conteudo = '<div class="apb-rich" data-apb-field="html" data-placeholder="Itens da lista...">' + sanitizarHTML(b.html || '<ul><li>Novo item</li></ul>') + '</div>';
         } else if (b.tipo === 'citacao') {
-            conteudo = '<blockquote class="apb-rich" data-apb-field="html">' + sanitizarHTML(b.html) + '</blockquote>' +
+            const estiloCitacao = (b.fundoAtivo === true && b.fundo)
+                ? ' style="background:' + esc(b.fundo) + ';color:' + (fundoEscuro(b.fundo) ? '#f8fafc' : '#1e293b') + '"'
+                : '';
+            conteudo = '<blockquote class="apb-rich" data-apb-field="html"' + estiloCitacao + '>' + sanitizarHTML(b.html) + '</blockquote>' +
                 '<footer class="apb-rich" data-apb-field="autor" data-single-line="1" data-placeholder="Autor (opcional)" style="font-size:12px;opacity:.7;margin-top:6px;text-align:right">' + esc(b.autor || '') + '</footer>';
         } else if (b.tipo === 'titulo') {
             const nivel = ['h2', 'h3', 'h4'].indexOf(b.nivel) >= 0 ? b.nivel : 'h3';
@@ -2598,6 +2617,8 @@
         } else if (b.tipo === 'citacao') {
             especifico = campo('Autor (opcional)', 'blocoAutor', b.autor || '', { placeholder: 'Nome do autor' }) +
                 campo('Alinhamento', 'blocoAlinhamento', b.alinhamento, { tipo: 'select', opcoes: alinhamentos }) +
+                campo('Fundo personalizado', 'blocoCitacaoFundoAtivo', b.fundoAtivo === true, { tipo: 'checkbox', hint: 'Desligado = fundo suave do tema.' }) +
+                (b.fundoAtivo ? campo('Cor de fundo', 'blocoCitacaoFundo', b.fundo || '#eef2ff', { tipo: 'color', hint: 'O texto muda automaticamente entre claro e escuro para manter a leitura.' }) : '') +
                 '<p class="apb-hint">Edite a citação na página.</p>';
         } else if (b.tipo === 'imagem') {
             especifico = campo('Endereço da imagem', 'blocoImagemUrl', b.src, { placeholder: 'https://... ou envie um arquivo', hint: 'Prefira enviar a imagem para que a página funcione sem internet.' }) +
@@ -3762,6 +3783,18 @@
             case 'blocoBtnTexto':
                 if (b.btnTexto) b.btnTexto = cor(v, b.btnTexto);
                 return true;
+            case 'blocoCitacaoFundoAtivo':
+                if (valor) {
+                    b.fundoAtivo = true;
+                    if (!b.fundo) b.fundo = clarearCor(pg.tema.primaria, 0.9);
+                } else {
+                    b.fundoAtivo = false;
+                    b.fundo = '';
+                }
+                return true;
+            case 'blocoCitacaoFundo':
+                if (b.fundoAtivo) b.fundo = cor(v, b.fundo || '#eef2ff');
+                return true;
             case 'blocoNovaAba': b.novaAba = !!valor; return true;
             case 'blocoAltura': b.altura = Math.min(200, Math.max(8, parseInt(v, 10) || b.altura)); return true;
             case 'blocoEtapasCorAtivo':
@@ -3874,7 +3907,7 @@
         }
         if (aplicou) {
             if (prop.indexOf('secao') === 0) renderSectionsList();
-            if (prop === 'blocoImagemPequena' || prop === 'blocoTextoLadoAtivo' || prop === 'blocoImgLadoAtivo' || prop === 'secaoFundoAtivo' || prop === 'secaoPreset' || prop === 'secaoTipoFundo' || prop === 'blocoEstilo' || prop === 'blocoBtnCorAtivo' || prop === 'blocoEtapasCorAtivo' || prop === 'menuSecoesCoresAtivo') renderInspector();
+            if (prop === 'blocoImagemPequena' || prop === 'blocoTextoLadoAtivo' || prop === 'blocoImgLadoAtivo' || prop === 'secaoFundoAtivo' || prop === 'secaoPreset' || prop === 'secaoTipoFundo' || prop === 'blocoEstilo' || prop === 'blocoBtnCorAtivo' || prop === 'blocoEtapasCorAtivo' || prop === 'blocoCitacaoFundoAtivo' || prop === 'menuSecoesCoresAtivo') renderInspector();
             marcarSujo();
             agendarCanvas();
         }
@@ -4846,7 +4879,11 @@
         if (b.tipo === 'citacao') {
             const html = sanitizarHTML(b.html);
             if (!html) return '';
-            return '<blockquote class="blk blk--citacao" style="text-align:' + alinhamento + '">' + html +
+            let estilo = 'text-align:' + alinhamento;
+            if (b.fundoAtivo === true && b.fundo) {
+                estilo += ';background:' + b.fundo + ';color:' + (fundoEscuro(b.fundo) ? '#f8fafc' : '#1e293b');
+            }
+            return '<blockquote class="blk blk--citacao" style="' + estilo + '">' + html +
                 (b.autor ? '<footer>— ' + esc(b.autor) + '</footer>' : '') + '</blockquote>';
         }
         if (b.tipo === 'divisor') return '<hr class="blk-divisor">';
