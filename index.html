@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-build="012b69dcf17d">
+<html lang="pt-BR" data-build="6f71288a1d0e">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -88,6 +88,25 @@ body.apb-lock { overflow: hidden !important; }
     letter-spacing: .5px;
     text-transform: uppercase;
 }
+#apbRoot .apb-build {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid #334155;
+    border-radius: 999px;
+    background: #1e293b;
+    color: #94a3b8;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .4px;
+    white-space: nowrap;
+    cursor: default;
+}
+#apbRoot .apb-build[data-origem="local"] { border-color: #92400e; background: #451a03; color: #fcd34d; }
+#apbRoot .apb-build[data-origem="publicado"] { border-color: #166534; background: #052e16; color: #86efac; }
+#apbRoot .apb-build[data-origem="dev"] { border-color: #991b1b; background: #450a0a; color: #fca5a5; }
 
 #apbRoot .apb-page-switcher {
     display: flex;
@@ -452,24 +471,52 @@ body.apb-lock { overflow: hidden !important; }
 #apbRoot .apb-section-menu-list {
     display: flex;
     align-items: center;
-    gap: 2px 16px;
+    gap: var(--menu-gap, 16px);
     white-space: nowrap;
 }
 #apbRoot .apb-section-link {
     display: inline-block;
     padding: 5px 2px;
     border: 0;
-    border-bottom: 2px solid transparent;
-    background: none;
-    color: var(--page-fg);
+    border-bottom: var(--menu-borda-largura, 2px) solid var(--menu-borda, transparent);
+    border-radius: 0;
+    background: var(--menu-fundo, transparent);
+    color: var(--menu-texto, var(--page-fg));
     font: inherit;
     font-size: .88rem;
     font-weight: 600;
     cursor: pointer;
+    transition: background .16s ease, color .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
 }
 #apbRoot .apb-section-link:hover {
-    color: var(--page-primary);
-    border-bottom-color: var(--page-primary);
+    color: var(--menu-hover-texto, var(--page-primary));
+    background: var(--menu-hover-fundo, transparent);
+    border-bottom-color: var(--menu-hover-borda, var(--page-primary));
+}
+#apbRoot .apb-menu-alinhar-center .apb-section-menu-list { justify-content: center; }
+#apbRoot .apb-menu-alinhar-right .apb-section-menu-list { justify-content: flex-end; }
+#apbRoot .apb-menu-estilo-pilula .apb-section-link,
+#apbRoot .apb-menu-estilo-botao .apb-section-link {
+    padding: 8px 16px;
+    color: var(--menu-texto, #fff);
+    background: var(--menu-fundo, var(--page-primary));
+    border: var(--menu-borda-largura, 2px) solid var(--menu-borda, transparent);
+    border-radius: var(--menu-raio, 8px);
+}
+#apbRoot .apb-menu-estilo-pilula .apb-section-link { border-radius: 999px; }
+#apbRoot .apb-menu-estilo-pilula .apb-section-link:hover,
+#apbRoot .apb-menu-estilo-botao .apb-section-link:hover {
+    color: var(--menu-hover-texto, var(--menu-texto, #fff));
+    background: var(--menu-hover-fundo, var(--menu-fundo, var(--page-primary)));
+    border-color: var(--menu-hover-borda, var(--menu-borda, transparent));
+}
+#apbRoot .apb-menu-efeito-sublinhado .apb-section-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+#apbRoot .apb-menu-efeito-elevar .apb-section-link:hover { transform: translateY(-2px); }
+#apbRoot .apb-menu-efeito-sombra .apb-section-link:hover {
+    box-shadow: 0 6px 16px rgba(15, 23, 42, .22);
 }
 
 #apbRoot .apb-empty {
@@ -1523,6 +1570,7 @@ body.apb-lock { overflow: hidden !important; }
 @media (max-width: 560px) {
     #apbRoot .apb-topbar { gap: 8px; padding: 0 8px; }
     #apbRoot .apb-brand small { display: none; }
+    #apbRoot .apb-build { display: none; }
     #apbRoot .apb-page-switcher select { max-width: 132px; }
     #apbRoot .apb-top-actions .apb-btn .apb-btn-label { display: none; }
     #apbRoot .apb-insertbar .apb-insert-label { display: none; }
@@ -2727,6 +2775,168 @@ body.apb-lock { overflow: hidden !important; }
         return { versao: VERSAO, atualId: pg.id, paginas: [pg], menu: menuPadrao([pg]) };
     }
 
+    // Aparência do menu de seções (por página). O menu do site não usa estas funções.
+    function estiloMenuSecoesPadrao(gap) {
+        return {
+            forma: 'link', alinhamento: 'left', gap: gap || 16,
+            fundo: '', texto: '', bordaCor: '', bordaLargura: 2, raio: 8,
+            hoverFundo: '', hoverTexto: '', hoverBorda: '',
+            efeito: '', coresAtivo: false
+        };
+    }
+
+    function normalizarEstiloMenuSecoes(bruto, gapPadrao) {
+        const base = estiloMenuSecoesPadrao(gapPadrao);
+        const f = bruto && typeof bruto === 'object' ? bruto : {};
+        const numero = function (v, padrao, min, max) {
+            const n = parseInt(v, 10);
+            return isFinite(n) ? Math.min(max, Math.max(min, n)) : padrao;
+        };
+        return {
+            forma: f.forma === 'pilula' || f.forma === 'botao' ? f.forma : base.forma,
+            alinhamento: f.alinhamento === 'center' || f.alinhamento === 'right' ? f.alinhamento : base.alinhamento,
+            efeito: ['sublinhado', 'elevar', 'sombra'].indexOf(f.efeito) >= 0 ? f.efeito : '',
+            gap: numero(f.gap, base.gap, 0, 48),
+            bordaLargura: numero(f.bordaLargura, base.bordaLargura, 0, 4),
+            raio: numero(f.raio, base.raio, 0, 30),
+            fundo: cor(f.fundo, ''),
+            texto: cor(f.texto, ''),
+            bordaCor: cor(f.bordaCor, ''),
+            hoverFundo: cor(f.hoverFundo, ''),
+            hoverTexto: cor(f.hoverTexto, ''),
+            hoverBorda: cor(f.hoverBorda, ''),
+            coresAtivo: f.coresAtivo === true
+        };
+    }
+
+    // Escurece uma cor hexadecimal para gerar o tom padrão de hover.
+    function escurecerCor(hex, fator) {
+        const h = cor(hex, '#2563eb').slice(1);
+        const partes = [0, 2, 4].map(function (i) {
+            const n = Math.round(parseInt(h.slice(i, i + 2), 16) * (fator || 0.85));
+            return Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+        });
+        return '#' + partes.join('');
+    }
+
+    // Cores iniciais ao ligar "Personalizar cores": imitam o tema para a forma escolhida.
+    function padraoCoresMenuSecoes(estilo, pg) {
+        const e = estilo || estiloMenuSecoesPadrao(16);
+        const primaria = (pg && pg.tema && cor(pg.tema.primaria, '#2563eb')) || '#2563eb';
+        const fundoPg = (pg && pg.tema && cor(pg.tema.fundo, '#ffffff')) || '#ffffff';
+        const textoPg = (pg && pg.tema && cor(pg.tema.texto, '#1e293b')) || '#1e293b';
+        if (e.forma === 'link') {
+            return {
+                fundo: fundoPg,
+                texto: textoPg,
+                bordaCor: primaria,
+                hoverFundo: '#eef2ff',
+                hoverTexto: primaria,
+                hoverBorda: primaria
+            };
+        }
+        return {
+            fundo: primaria,
+            texto: '#ffffff',
+            bordaCor: primaria,
+            hoverFundo: escurecerCor(primaria, 0.85),
+            hoverTexto: '#ffffff',
+            hoverBorda: escurecerCor(primaria, 0.85)
+        };
+    }
+
+    function preencherCoresMenuSecoes(estilo, pg) {
+        const pad = padraoCoresMenuSecoes(estilo, pg);
+        ['fundo', 'texto', 'bordaCor', 'hoverFundo', 'hoverTexto', 'hoverBorda'].forEach(function (chave) {
+            if (!estilo[chave]) estilo[chave] = pad[chave];
+        });
+    }
+
+    // Aplica uma propriedade do inspector ao objeto de estilo do menu de seções.
+    function aplicarPropEstiloMenuSecoes(estilo, chave, valor, pg) {
+        const v = String(valor == null ? '' : valor);
+        const numero = function (padrao, min, max) {
+            const n = parseInt(v, 10);
+            return isFinite(n) ? Math.min(max, Math.max(min, n)) : padrao;
+        };
+        switch (chave) {
+            case 'Forma':
+                estilo.forma = (v === 'pilula' || v === 'botao') ? v : 'link';
+                return true;
+            case 'Alinhamento':
+                estilo.alinhamento = (v === 'center' || v === 'right') ? v : 'left';
+                return true;
+            case 'Gap':
+                estilo.gap = numero(estilo.gap, 0, 48);
+                return true;
+            case 'Efeito':
+                estilo.efeito = ['sublinhado', 'elevar', 'sombra'].indexOf(v) >= 0 ? v : '';
+                return true;
+            case 'BordaLargura':
+                estilo.bordaLargura = numero(estilo.bordaLargura, 0, 4);
+                return true;
+            case 'Raio':
+                estilo.raio = numero(estilo.raio, 0, 30);
+                return true;
+            case 'CoresAtivo':
+                estilo.coresAtivo = !!valor;
+                if (estilo.coresAtivo) preencherCoresMenuSecoes(estilo, pg);
+                return true;
+            case 'Fundo':
+                estilo.fundo = cor(v, '');
+                return true;
+            case 'Texto':
+                estilo.texto = cor(v, '');
+                return true;
+            case 'Borda':
+                estilo.bordaCor = cor(v, '');
+                return true;
+            case 'HoverFundo':
+                estilo.hoverFundo = cor(v, '');
+                return true;
+            case 'HoverTexto':
+                estilo.hoverTexto = cor(v, '');
+                return true;
+            case 'HoverBorda':
+                estilo.hoverBorda = cor(v, '');
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    function classesMenuSecoes(estilo) {
+        const e = estilo || estiloMenuSecoesPadrao(16);
+        const efeito = e.efeito ? ' menu-efeito-' + e.efeito : '';
+        const efeitoCanvas = e.efeito ? ' apb-menu-efeito-' + e.efeito : '';
+        return {
+            html: 'menu-estilo-' + e.forma + ' menu-alinhar-' + e.alinhamento + efeito,
+            canvas: 'apb-menu-estilo-' + e.forma + ' apb-menu-alinhar-' + e.alinhamento + efeitoCanvas
+        };
+    }
+
+    function estiloMenuSecoesCss(estilo) {
+        const e = estilo || estiloMenuSecoesPadrao(16);
+        const p = [
+            '--menu-gap:' + e.gap + 'px',
+            '--menu-raio:' + e.raio + 'px',
+            '--menu-borda-largura:' + e.bordaLargura + 'px'
+        ];
+        if (e.coresAtivo) {
+            if (e.fundo) p.push('--menu-fundo:' + e.fundo);
+            if (e.texto) p.push('--menu-texto:' + e.texto);
+            if (e.bordaCor) p.push('--menu-borda:' + e.bordaCor);
+            if (e.hoverFundo) p.push('--menu-hover-fundo:' + e.hoverFundo);
+            if (e.hoverTexto) p.push('--menu-hover-texto:' + e.hoverTexto);
+            if (e.hoverBorda) p.push('--menu-hover-borda:' + e.hoverBorda);
+        }
+        return p.join(';');
+    }
+
+    function estiloMenuSecoesAttr(estilo) {
+        return ' style="' + estiloMenuSecoesCss(estilo) + '"';
+    }
+
     function menuPadrao(paginas) {
         return {
             ativo: true,
@@ -2840,6 +3050,7 @@ body.apb-lock { overflow: hidden !important; }
         const secoes = pg && Array.isArray(pg.secoes) ? pg.secoes : [];
         return {
             ativo: true,
+            estilo: estiloMenuSecoesPadrao(16),
             itens: secoes.map(function (sec) {
                 return { secaoId: sec.id, texto: rotuloSecaoPadrao(pg, sec), visivel: true };
             })
@@ -2891,7 +3102,11 @@ body.apb-lock { overflow: hidden !important; }
             garantirAncoraSecao(pg, sec);
             itens.push({ secaoId: sec.id, texto: rotuloSecaoPadrao(pg, sec), visivel: true });
         });
-        return { ativo: fonte.ativo !== false, itens: itens };
+        return {
+            ativo: fonte.ativo !== false,
+            estilo: normalizarEstiloMenuSecoes(fonte.estilo, 16),
+            itens: itens
+        };
     }
 
     function itemMenuSecao(pg, secaoId) {
@@ -3237,6 +3452,22 @@ body.apb-lock { overflow: hidden !important; }
         }
     }
 
+    function atualizarIndicadorBuild() {
+        if (!refs.build) return;
+        let hash = 'dev';
+        try { hash = document.documentElement.getAttribute('data-build') || 'dev'; } catch (erro) { hash = 'dev'; }
+        const local = location.protocol === 'file:';
+        const origem = hash === 'dev' ? 'dev' : (local ? 'local' : 'publicado');
+        refs.build.dataset.origem = origem;
+        refs.build.dataset.build = hash;
+        refs.build.textContent = 'build ' + hash;
+        refs.build.title = hash === 'dev'
+            ? 'Build de desenvolvimento (app.html sem montar-single.ps1).'
+            : (local
+                ? 'Build ' + hash + ' aberto como arquivo local (file://).'
+                : 'Build ' + hash + ' publicado em ' + location.hostname + '.');
+    }
+
     function marcarSujo() {
         sujo = true;
         atualizarStatus();
@@ -3450,6 +3681,7 @@ body.apb-lock { overflow: hidden !important; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></svg>
         <span>Construtor<small>Editor visual de páginas</small></span>
       </div>
+      <span class="apb-build" id="apbBuild" data-origem="dev" title="Versão do build do construtor">build dev</span>
       <button class="apb-btn apb-btn--ghost apb-mobile-only" id="apbToggleLeft" type="button" aria-label="Mostrar páginas e seções">☰</button>
       <div class="apb-page-switcher">
         <select id="apbPageSelect" aria-label="Página em edição"></select>
@@ -3588,6 +3820,7 @@ body.apb-lock { overflow: hidden !important; }
             pagesList: document.getElementById('apbPagesList'),
             sectionsList: document.getElementById('apbSectionsList'),
             status: document.getElementById('apbStatus'),
+            build: document.getElementById('apbBuild'),
             undo: document.getElementById('apbUndo'),
             redo: document.getElementById('apbRedo'),
             canvasWrap: document.getElementById('apbCanvasWrap'),
@@ -4164,7 +4397,9 @@ body.apb-lock { overflow: hidden !important; }
         const itens = menuSecoesVisiveis(pg);
         if (!itens.length) return null;
         const nav = document.createElement('nav');
-        nav.className = 'apb-section-menu';
+        const classes = classesMenuSecoes(pg.menuSecoes && pg.menuSecoes.estilo);
+        nav.className = 'apb-section-menu ' + classes.canvas;
+        nav.style.cssText = estiloMenuSecoesCss(pg.menuSecoes && pg.menuSecoes.estilo);
         nav.setAttribute('aria-label', 'Seções da página');
         nav.innerHTML = '<div class="apb-section-menu-list">' + itens.map(function (item) {
             const sec = (pg.secoes || []).find(function (s) { return s.id === item.secaoId; });
@@ -4280,6 +4515,59 @@ body.apb-lock { overflow: hidden !important; }
             (opts.hint ? '<span class="apb-hint">' + esc(opts.hint) + '</span>' : '') + '</div>';
     }
 
+    function inspAparenciaMenuSecoes(estilo, prefixo, pg) {
+        const e = normalizarEstiloMenuSecoes(estilo, prefixo === 'menuSecoes' ? 16 : 18);
+        let html = '<div class="apb-divider"></div>' +
+            '<div class="apb-insp-head">Aparência do menu de seções</div>' +
+            campo('Estilo dos itens', prefixo + 'Forma', e.forma, {
+                tipo: 'select',
+                opcoes: [
+                    { v: 'link', l: 'Link (padrão)' },
+                    { v: 'pilula', l: 'Pílula' },
+                    { v: 'botao', l: 'Botão' }
+                ]
+            }) +
+            campo('Alinhamento', prefixo + 'Alinhamento', e.alinhamento, {
+                tipo: 'select',
+                opcoes: [
+                    { v: 'left', l: 'Esquerda' },
+                    { v: 'center', l: 'Centro' },
+                    { v: 'right', l: 'Direita' }
+                ]
+            }) +
+            campo('Espaço entre os itens', prefixo + 'Gap', e.gap, { tipo: 'range', min: 0, max: 48, step: 1, sufixo: ' px' }) +
+            campo('Efeito ao passar o cursor', prefixo + 'Efeito', e.efeito, {
+                tipo: 'select',
+                opcoes: [
+                    { v: '', l: 'Nenhum' },
+                    { v: 'sublinhado', l: 'Sublinhado' },
+                    { v: 'elevar', l: 'Elevar' },
+                    { v: 'sombra', l: 'Sombra' }
+                ]
+            }) +
+            campo('Espessura do contorno', prefixo + 'BordaLargura', e.bordaLargura, { tipo: 'range', min: 0, max: 4, step: 1, sufixo: ' px', hint: 'No estilo Link o contorno é a linha inferior; em Pílula e Botão ele cerca o item.' }) +
+            campo('Cantos arredondados', prefixo + 'Raio', e.raio, {
+                tipo: 'range', min: 0, max: 30, step: 1, sufixo: ' px',
+                hint: 'No estilo Link não há cantos. Em Pílula o canto é sempre totalmente arredondado; em Botão vale este valor.'
+            }) +
+            '<div class="apb-divider"></div>' +
+            campo('Personalizar cores', prefixo + 'CoresAtivo', e.coresAtivo, { tipo: 'checkbox' });
+        if (!e.coresAtivo) {
+            html += '<p class="apb-hint">Desligado: o menu usa as cores do tema. Ligue para escolher fundo, texto e contorno nos estados normal e hover.</p>';
+            return html;
+        }
+        const pad = padraoCoresMenuSecoes(e, pg);
+        return html +
+            '<div class="apb-insp-head">Cores do menu</div>' +
+            campo('Fundo (normal)', prefixo + 'Fundo', e.fundo || pad.fundo, { tipo: 'color' }) +
+            campo('Texto (normal)', prefixo + 'Texto', e.texto || pad.texto, { tipo: 'color', semCores: true }) +
+            campo('Contorno (normal)', prefixo + 'Borda', e.bordaCor || pad.bordaCor, { tipo: 'color', semCores: true }) +
+            '<div class="apb-insp-head">Ao passar o cursor</div>' +
+            campo('Fundo (hover)', prefixo + 'HoverFundo', e.hoverFundo || pad.hoverFundo, { tipo: 'color', semCores: true }) +
+            campo('Texto (hover)', prefixo + 'HoverTexto', e.hoverTexto || pad.hoverTexto, { tipo: 'color', semCores: true }) +
+            campo('Contorno (hover)', prefixo + 'HoverBorda', e.hoverBorda || pad.hoverBorda, { tipo: 'color', semCores: true });
+    }
+
     function inspMenu() {
         const menu = estado.menu || menuPadrao(estado.paginas);
         const itens = menu.itens || [];
@@ -4300,7 +4588,7 @@ body.apb-lock { overflow: hidden !important; }
                 '</div>' +
                 '</div>';
         }).join('');
-        return '<div class="apb-insp-head">Menu do site</div>' +
+        return '<div class="apb-insp-head">Menu do site <span class="apb-tag">visual fixo</span></div>' +
             campo('Mostrar menu em todas as páginas', 'menuAtivo', menu.ativo !== false, { tipo: 'checkbox' }) +
             campo('Nome do site (opcional)', 'menuTitulo', menu.titulo || '', { placeholder: atual ? atual.nome : 'Meu site', hint: 'Aparece à esquerda do menu. Deixe vazio para exibir só os links.' }) +
             '<div class="apb-menu-editor">' + (linhas || '<p class="apb-hint">Nenhuma página no menu.</p>') + '</div>' +
@@ -4328,8 +4616,11 @@ body.apb-lock { overflow: hidden !important; }
         }).join('');
         return '<div class="apb-insp-head">Menu de seções</div>' +
             campo('Mostrar menu de seções nesta página', 'menuSecoesAtivo', menu.ativo !== false, { tipo: 'checkbox' }) +
+            inspAparenciaMenuSecoes(menu.estilo, 'menuSecoes', pg) +
+            '<div class="apb-divider"></div>' +
+            '<div class="apb-insp-head">Itens do menu</div>' +
             '<div class="apb-menu-editor">' + (linhas || '<p class="apb-hint">Nenhuma seção nesta página ainda.</p>') + '</div>' +
-            '<p class="apb-hint">O menu de seções aparece no topo da página exportada e leva direto a cada seção. As âncoras são criadas automaticamente.</p>';
+            '<p class="apb-hint">O menu de seções aparece no topo da página exportada e leva direto a cada seção. As âncoras são criadas automaticamente. A aparência acima vale apenas para este menu; o menu do site mantém o visual fixo.</p>';
     }
 
     function inspPagina(pg) {
@@ -5482,6 +5773,22 @@ body.apb-lock { overflow: hidden !important; }
                 if (!pg.menuSecoes) pg.menuSecoes = menuSecoesPadrao(pg);
                 pg.menuSecoes.ativo = !!valor;
                 return true;
+            case 'menuSecoesForma':
+            case 'menuSecoesAlinhamento':
+            case 'menuSecoesGap':
+            case 'menuSecoesEfeito':
+            case 'menuSecoesBordaLargura':
+            case 'menuSecoesRaio':
+            case 'menuSecoesCoresAtivo':
+            case 'menuSecoesFundo':
+            case 'menuSecoesTexto':
+            case 'menuSecoesBorda':
+            case 'menuSecoesHoverFundo':
+            case 'menuSecoesHoverTexto':
+            case 'menuSecoesHoverBorda':
+                if (!pg.menuSecoes) pg.menuSecoes = menuSecoesPadrao(pg);
+                if (!pg.menuSecoes.estilo) pg.menuSecoes.estilo = estiloMenuSecoesPadrao(16);
+                return aplicarPropEstiloMenuSecoes(pg.menuSecoes.estilo, prop.slice('menuSecoes'.length), valor, pg);
             case 'temaPrimaria': pg.tema.primaria = cor(v, pg.tema.primaria); return true;
             case 'temaFundo': pg.tema.fundo = cor(v, pg.tema.fundo); return true;
             case 'temaTexto': pg.tema.texto = cor(v, pg.tema.texto); return true;
@@ -5711,7 +6018,7 @@ body.apb-lock { overflow: hidden !important; }
         }
         if (aplicou) {
             if (prop.indexOf('secao') === 0) renderSectionsList();
-            if (prop === 'blocoImagemPequena' || prop === 'blocoTextoLadoAtivo' || prop === 'blocoImgLadoAtivo' || prop === 'secaoFundoAtivo' || prop === 'secaoPreset' || prop === 'secaoTipoFundo' || prop === 'blocoEstilo' || prop === 'blocoBtnCorAtivo' || prop === 'blocoEtapasCorAtivo') renderInspector();
+            if (prop === 'blocoImagemPequena' || prop === 'blocoTextoLadoAtivo' || prop === 'blocoImgLadoAtivo' || prop === 'secaoFundoAtivo' || prop === 'secaoPreset' || prop === 'secaoTipoFundo' || prop === 'blocoEstilo' || prop === 'blocoBtnCorAtivo' || prop === 'blocoEtapasCorAtivo' || prop === 'menuSecoesCoresAtivo') renderInspector();
             marcarSujo();
             agendarCanvas();
         }
@@ -6875,10 +7182,20 @@ body.apb-lock { overflow: hidden !important; }
             '.site-nav-list a:hover{color:var(--primary)}' +
             '.site-nav-list a[aria-current="page"]{color:var(--primary);border-bottom-color:var(--primary)}' +
             '.section-menu{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid rgba(15,23,42,.1)}' +
-            '.section-menu-list{display:flex;align-items:center;gap:4px 18px;max-width:var(--max);margin:0 auto;padding:10px 24px;list-style:none;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}' +
-            '.section-menu-list a{display:inline-block;padding:6px 2px;font-size:.9rem;font-weight:600;color:var(--fg);border-bottom:2px solid transparent}' +
-            '.section-menu-list a:hover{color:var(--primary);border-bottom-color:var(--primary)}' +
-            '@media(max-width:640px){.sec{padding:44px 0}.sec--hero{padding:64px 0}.page{padding:0 18px}.site-menu{padding:14px 18px;justify-content:flex-start}.site-nav-list{gap:2px 14px}.site-nav-list a{font-size:.9rem}.section-menu-list{padding:8px 18px;gap:2px 14px}.blk-img-texto{display:block}.blk-img-texto-conteudo{margin-top:14px}.blk-img-lado{margin-top:14px}.blk-link-lado{flex-direction:column;align-items:flex-start;gap:10px}.blk-link-lado-texto{flex:0 0 auto;width:100%}}' +
+            '.section-menu-list{display:flex;align-items:center;gap:var(--menu-gap,16px);max-width:var(--max);margin:0 auto;padding:10px 24px;list-style:none;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}' +
+            '.menu-alinhar-center .section-menu-list{justify-content:center}' +
+            '.menu-alinhar-right .section-menu-list{justify-content:flex-end}' +
+            '.section-menu-list a{display:inline-block;padding:6px 2px;font-size:.9rem;font-weight:600;color:var(--menu-texto,var(--fg));background:var(--menu-fundo,transparent);border:0;border-bottom:var(--menu-borda-largura,2px) solid var(--menu-borda,transparent);border-radius:0;text-decoration:none;transition:background .16s ease,color .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease}' +
+            '.section-menu-list a:hover{color:var(--menu-hover-texto,var(--primary));background:var(--menu-hover-fundo,transparent);border-bottom-color:var(--menu-hover-borda,var(--primary))}' +
+            '.section-menu-list a[aria-current="page"]{color:var(--menu-hover-texto,var(--primary));border-bottom-color:var(--menu-hover-borda,var(--primary))}' +
+            '.menu-estilo-pilula .section-menu-list a,.menu-estilo-botao .section-menu-list a{padding:8px 16px;color:var(--menu-texto,#fff);background:var(--menu-fundo,var(--primary));border:var(--menu-borda-largura,2px) solid var(--menu-borda,transparent);border-radius:var(--menu-raio,8px)}' +
+            '.menu-estilo-pilula .section-menu-list a{border-radius:999px}' +
+            '.menu-estilo-pilula .section-menu-list a:hover,.menu-estilo-botao .section-menu-list a:hover{color:var(--menu-hover-texto,var(--menu-texto,#fff));background:var(--menu-hover-fundo,var(--menu-fundo,var(--primary)));border-color:var(--menu-hover-borda,var(--menu-borda,transparent))}' +
+            '.menu-estilo-pilula .section-menu-list a[aria-current="page"],.menu-estilo-botao .section-menu-list a[aria-current="page"]{color:var(--menu-hover-texto,var(--menu-texto,#fff));background:var(--menu-hover-fundo,var(--menu-fundo,var(--primary)));border-color:var(--menu-hover-borda,var(--menu-borda,transparent))}' +
+            '.menu-efeito-sublinhado .section-menu-list a:hover{text-decoration:underline;text-underline-offset:3px}' +
+            '.menu-efeito-elevar .section-menu-list a:hover{transform:translateY(-2px)}' +
+            '.menu-efeito-sombra .section-menu-list a:hover{box-shadow:0 6px 16px rgba(15,23,42,.22)}' +
+            '@media(max-width:640px){.sec{padding:44px 0}.sec--hero{padding:64px 0}.page{padding:0 18px}.site-menu{padding:14px 18px;justify-content:flex-start}.site-nav-list{gap:2px 14px}.site-nav-list a{font-size:.9rem}.section-menu-list{padding:8px 18px}.blk-img-texto{display:block}.blk-img-texto-conteudo{margin-top:14px}.blk-img-lado{margin-top:14px}.blk-link-lado{flex-direction:column;align-items:flex-start;gap:10px}.blk-link-lado-texto{flex:0 0 auto;width:100%}}' +
             /* Fundo personalizado: o texto se ajusta ao contraste da cor escolhida. */
             '.sec--fundo-escuro{color:#f8fafc}' +
             '.sec--fundo-escuro .sec-title,.sec--fundo-escuro .blk--titulo h2,.sec--fundo-escuro .blk--titulo h3,.sec--fundo-escuro .blk--titulo h4{color:#fff}' +
@@ -6961,7 +7278,8 @@ body.apb-lock { overflow: hidden !important; }
     function menuSecoesExportHTML(pg) {
         const itens = menuSecoesVisiveis(pg);
         if (!itens.length) return '';
-        let html = '<nav class="section-menu" aria-label="Seções da página"><ul class="section-menu-list">';
+        const classes = classesMenuSecoes(pg.menuSecoes && pg.menuSecoes.estilo);
+        let html = '<nav class="section-menu ' + classes.html + '"' + estiloMenuSecoesAttr(pg.menuSecoes && pg.menuSecoes.estilo) + ' aria-label="Seções da página"><ul class="section-menu-list">';
         itens.forEach(function (item) {
             const sec = (pg.secoes || []).find(function (s) { return s.id === item.secaoId; });
             if (!sec) return;
@@ -7180,6 +7498,7 @@ body.apb-lock { overflow: hidden !important; }
         iniciado = true;
         try {
             montarUI();
+            atualizarIndicadorBuild();
             try { document.dispatchEvent(new CustomEvent('apb-iniciando')); } catch (e) { /* sem CustomEvent */ }
             carregarProjeto();
             instalarEventos();

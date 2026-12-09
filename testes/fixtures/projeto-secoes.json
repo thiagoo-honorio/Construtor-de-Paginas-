@@ -1,0 +1,68 @@
+{
+  "versao": 1,
+  "atualId": "p1",
+  "paginas": [
+    {
+      "id": "p1",
+      "nome": "Página personalizada",
+      "slug": "pagina-personalizada",
+      "secoes": [
+        {
+          "id": "s1",
+          "preset": "conteudo",
+          "titulo": "Primeira",
+          "subtitulo": "",
+          "blocos": [
+            { "id": "b1", "tipo": "texto", "html": "<p>A</p>" }
+          ]
+        },
+        {
+          "id": "s2",
+          "preset": "conteudo",
+          "titulo": "Segunda",
+          "subtitulo": "",
+          "blocos": [
+            { "id": "b2", "tipo": "texto", "html": "<p>B</p>" }
+          ]
+        }
+      ],
+      "menuSecoes": {
+        "ativo": true,
+        "itens": [
+          { "secaoId": "s1", "texto": "Primeira", "visivel": true },
+          { "secaoId": "s2", "texto": "Segunda", "visivel": true }
+        ],
+        "estilo": {
+          "forma": "botao",
+          "alinhamento": "right",
+          "gap": 30,
+          "efeito": "sombra",
+          "bordaLargura": 3,
+          "raio": 12,
+          "coresAtivo": true,
+          "fundo": "#334455",
+          "texto": "#f8fafc",
+          "bordaCor": "#112233",
+          "hoverFundo": "#223344",
+          "hoverTexto": "#eeeeee",
+          "hoverBorda": "#445566"
+        }
+      }
+    },
+    {
+      "id": "p2",
+      "nome": "Outra",
+      "slug": "outra",
+      "secoes": [],
+      "menuSecoes": { "ativo": true, "itens": [] }
+    }
+  ],
+  "menu": {
+    "ativo": true,
+    "titulo": "",
+    "itens": [
+      { "paginaId": "p1", "texto": "Página personalizada", "visivel": true },
+      { "paginaId": "p2", "texto": "Outra", "visivel": true }
+    ]
+  }
+}
