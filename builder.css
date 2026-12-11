@@ -669,6 +669,16 @@ body.apb-lock { overflow: hidden !important; }
     border-radius: 0 8px 8px 0;
 }
 #apbRoot .apb-rich a { color: var(--page-primary); text-decoration: underline; }
+#apbRoot .apb-rich a.richtext-btn {
+    display: inline-block;
+    padding: 9px 18px;
+    border-radius: 9px;
+    background: var(--page-primary);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, .16);
+}
 #apbRoot .apb-block--texto,
 #apbRoot .apb-block--lista,
 #apbRoot .apb-block--citacao { font-size: 1rem; }
@@ -1115,6 +1125,9 @@ body.apb-lock { overflow: hidden !important; }
 #apbRoot .apb-sec-fundo-claro .apb-link:not(.apb-link--botao) { color: var(--page-primary); }
 #apbRoot .apb-sec-fundo-claro .apb-link--botao { background: var(--page-primary); color: #fff; }
 #apbRoot .apb-sec-fundo-claro .apb-block--citacao { background: rgba(15, 23, 42, .06); border-left-color: var(--page-primary); }
+#apbRoot .apb-sec--hero .apb-rich a.richtext-btn,
+#apbRoot .apb-sec-fundo-escuro .apb-rich a.richtext-btn { background: #fff; color: #0f172a; }
+#apbRoot .apb-sec-fundo-claro .apb-rich a.richtext-btn { background: var(--page-primary); color: #fff; }
 
 /* ------------------------------ Inspector ------------------------------ */
 #apbRoot .apb-insp { padding: 4px 14px 24px; }

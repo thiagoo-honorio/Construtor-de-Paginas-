@@ -523,6 +523,9 @@
             if (tag === 'a') {
                 const href = urlSegura(no.getAttribute('href'));
                 if (href) el.setAttribute('href', href);
+                if ((no.getAttribute('class') || '').split(/\s+/).indexOf('richtext-btn') >= 0) {
+                    el.setAttribute('class', 'richtext-btn');
+                }
                 if (no.getAttribute('target') === '_blank') {
                     el.setAttribute('target', '_blank');
                     el.setAttribute('rel', 'noopener noreferrer');
@@ -1656,6 +1659,7 @@
       <button type="button" data-cmd="insertUnorderedList" title="Lista com marcadores">•</button>
       <button type="button" data-cmd="insertOrderedList" title="Lista numerada">1.</button>
       <button type="button" data-cmd="createLink" title="Inserir link">🔗</button>
+      <button type="button" data-cmd="createBotao" title="Inserir botão com link">Botão</button>
       <button type="button" data-cmd="unlink" title="Remover link">⛓</button>
       <button type="button" data-cmd="removeFormat" title="Limpar formatação">⌫</button>
     </div>
@@ -3549,29 +3553,31 @@
         salvarSelecaoFmt();
     }
 
-    function pedirLink(el, intervalo, textoInicial, urlInicial) {
+    function pedirLink(el, intervalo, textoInicial, urlInicial, comoBotao) {
         abrirModal({
-            titulo: 'Inserir link',
-            texto: 'O texto abaixo é o que aparece na página. O endereço é para onde o link leva quem clicar.',
+            titulo: comoBotao ? 'Inserir botão' : 'Inserir link',
+            texto: comoBotao
+                ? 'O texto abaixo é o que aparece dentro do botão. O endereço é para onde ele leva quem clicar.'
+                : 'O texto abaixo é o que aparece na página. O endereço é para onde o link leva quem clicar.',
             input: true,
             input2: true,
             rotulo1: 'Texto exibido',
             rotulo2: 'Endereço (URL)',
             valor: textoInicial || '',
             valor2: urlInicial || 'https://',
-            ok: 'Inserir'
+            ok: comoBotao ? 'Inserir botão' : 'Inserir'
         }).then(function (res) {
             if (!res) return;
             const rotulo = String(res.valor || '').replace(/\s+/g, ' ').trim().slice(0, 300);
             const url = urlSegura(res.valor2);
             if (!url) {
                 if (res.valor2) toast('Endereço inválido. Use http://, https://, mailto:, tel: ou #âncora.', 'erro');
-                pedirLink(el, intervalo, rotulo, res.valor2);
+                pedirLink(el, intervalo, rotulo, res.valor2, comoBotao);
                 return;
             }
             if (!rotulo) {
                 toast('Informe o texto que vai aparecer no link.', 'erro');
-                pedirLink(el, intervalo, '', res.valor2);
+                pedirLink(el, intervalo, '', res.valor2, comoBotao);
                 return;
             }
             el.focus();
@@ -3584,6 +3590,7 @@
             if (!alvo.collapsed) alvo.deleteContents();
             const ancora = document.createElement('a');
             ancora.setAttribute('href', url);
+            if (comoBotao) ancora.setAttribute('class', 'richtext-btn');
             ancora.textContent = rotulo;
             alvo.insertNode(ancora);
             const depois = document.createRange();
@@ -3602,11 +3609,11 @@
         el.focus();
         if (cmd === 'h2' || cmd === 'h3' || cmd === 'p') {
             document.execCommand('formatBlock', false, cmd === 'p' ? 'P' : cmd.toUpperCase());
-        } else if (cmd === 'createLink') {
+        } else if (cmd === 'createLink' || cmd === 'createBotao') {
             const selecaoSalva = window.getSelection();
             const intervalo = selecaoSalva && selecaoSalva.rangeCount ? selecaoSalva.getRangeAt(0).cloneRange() : null;
             const textoSelecionado = intervalo ? String(intervalo.toString() || '').replace(/\s+/g, ' ').trim() : '';
-            pedirLink(el, intervalo, textoSelecionado, 'https://');
+            pedirLink(el, intervalo, textoSelecionado, 'https://', cmd === 'createBotao');
             return;
         } else {
             document.execCommand(cmd, false, null);
@@ -5043,6 +5050,8 @@
             '.blk-ator-toggle{min-height:30px}}' +
             '.img-lightbox-legenda{margin:14px 0 0;color:#fff;font-size:.9rem;text-align:center}' +
             '.blk--link .btn{display:inline-block;padding:12px 22px;border-radius:8px;background:var(--primary);color:#fff;font-weight:600}' +
+            '.richtext-btn{display:inline-block;padding:10px 20px;border-radius:8px;background:var(--primary);color:#fff;font-weight:600;text-decoration:none}' +
+            '.sec--hero .richtext-btn{background:#fff;color:#0f172a}' +
             '.blk-link-lado{display:inline-flex;align-items:center;gap:18px;max-width:100%;flex-wrap:nowrap;text-align:left;vertical-align:middle}' +
             '.blk-link-lado-texto{flex:1 1 240px;min-width:0;max-width:40em;color:var(--fg);font-size:1rem;line-height:1.65}' +
             '.blk-link-lado>.btn{flex:0 0 auto;white-space:nowrap}' +
@@ -5110,6 +5119,7 @@
             '.sec--fundo-escuro a,.sec--fundo-escuro .blk-rich a{color:#93c5fd}' +
             '.sec--fundo-escuro .blk--citacao{background:rgba(255,255,255,.12);border-left-color:rgba(255,255,255,.7)}' +
             '.sec--fundo-escuro .blk--link .btn{background:#fff;color:#0f172a}' +
+            '.sec--fundo-escuro .richtext-btn{background:#fff;color:#0f172a}' +
             '.sec--fundo-escuro .blk--link .btn--link{background:none;color:#fff}' +
             '.sec--fundo-escuro .blk-divisor{border-top-color:rgba(255,255,255,.28)}' +
             '.sec--fundo-escuro .blk--imagem .img-ampliar,.sec--fundo-escuro .blk-img-lado .img-ampliar{color:#fff}' +
@@ -5119,6 +5129,7 @@
             '.sec--fundo-claro .blk--texto,.sec--fundo-claro .blk--lista,.sec--fundo-claro .blk--citacao,.sec--fundo-claro .blk--imagem-texto .blk-img-texto-conteudo{color:#1e293b}' +
             '.sec--fundo-claro .blk--citacao{background:rgba(15,23,42,.06);border-left-color:var(--primary)}' +
             '.sec--fundo-claro .blk--link .btn{background:var(--primary);color:#fff}' +
+            '.sec--fundo-claro .richtext-btn{background:var(--primary);color:#fff}' +
             '.sec--fundo-claro .blk--link .btn--link{background:none;color:var(--primary)}' +
             '.sec--fundo-claro .blk--imagem .img-ampliar,.sec--fundo-claro .blk-img-lado .img-ampliar{color:var(--primary)}' +
             '.sec--fundo-escuro .sec-dobra-btn{background:rgba(30,41,59,.92);border-color:rgba(255,255,255,.3);color:#f8fafc;box-shadow:none}' +

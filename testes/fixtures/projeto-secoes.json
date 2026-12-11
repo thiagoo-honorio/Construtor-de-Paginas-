@@ -14,7 +14,7 @@
           "subtitulo": "",
           "blocos": [
             { "id": "b1", "tipo": "texto", "html": "<p>A</p>" },
-            { "id": "b3", "tipo": "citacao", "html": "<p>Citação de teste</p>", "autor": "Autora", "alinhamento": "left", "fundoAtivo": true, "fundo": "#ffdd88" }
+            { "id": "b3", "tipo": "citacao", "html": "<p>Citação de teste</p><p><a class=\"richtext-btn\" href=\"https://example.com\">Saiba mais</a></p>", "autor": "Autora", "alinhamento": "left", "fundoAtivo": true, "fundo": "#ffdd88" }
           ]
         },
         {

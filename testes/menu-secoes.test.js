@@ -206,9 +206,15 @@ async function cenarioPersonalizado(url) {
       out.citacaoExiste = !!cit;
       var citBq = cit ? cit.querySelector('blockquote') : null;
       out.citacaoFundoInicial = citBq ? getComputedStyle(citBq).backgroundColor : null;
+      var citBtn = cit ? cit.querySelector('a.richtext-btn') : null;
+      out.citacaoBotaoExiste = !!citBtn;
+      out.citacaoBotaoFundo = citBtn ? getComputedStyle(citBtn).backgroundColor : null;
+      out.citacaoBotaoTexto = citBtn ? getComputedStyle(citBtn).color : null;
+      out.citacaoBotaoDecor = citBtn ? getComputedStyle(citBtn).textDecorationLine : null;
       if (cit) {
         citBq.click();
         await sleep(300);
+        out.temBotaoFmt = !!document.querySelector('#apbFmtbar [data-cmd="createBotao"]');
         out.temControleCitacaoFundo = !!q('blocoCitacaoFundoAtivo');
         var chk = q('blocoCitacaoFundoAtivo');
         if (chk && chk.checked) chk.click();
@@ -233,6 +239,31 @@ async function cenarioPersonalizado(url) {
         var finalCit = window.APB.estado().paginas[0].secoes[0].blocos.filter(function (x) { return x.id === 'b3'; })[0];
         out.citacaoEstado = finalCit ? { fundoAtivo: finalCit.fundoAtivo, fundo: finalCit.fundo } : null;
       }
+      var b1Rich = document.querySelector('[data-apb-block="b1"] .apb-rich');
+      if (b1Rich) {
+        b1Rich.focus();
+        var rng = document.createRange();
+        rng.selectNodeContents(b1Rich);
+        rng.collapse(false);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(rng);
+        var cmdBtn = document.querySelector('#apbFmtbar [data-cmd="createBotao"]');
+        if (cmdBtn) cmdBtn.click();
+        await sleep(300);
+        out.modalBotaoAberto = document.getElementById('apbModal').classList.contains('apb-aberto');
+        var in1 = document.getElementById('apbModalInput');
+        var in2 = document.getElementById('apbModalInput2');
+        if (in1) in1.value = 'Abrir edital';
+        if (in2) in2.value = 'https://example.com/edital';
+        var ok = document.getElementById('apbModalOk');
+        if (ok) ok.click();
+        await sleep(400);
+        var b1Final = window.APB.estado().paginas[0].secoes[0].blocos.filter(function (x) { return x.id === 'b1'; })[0];
+        out.botaoInserido = !!(b1Final && b1Final.html.indexOf('class="richtext-btn"') >= 0);
+        out.botaoInseridoHref = !!(b1Final && b1Final.html.indexOf('https://example.com/edital') >= 0);
+        out.botaoInseridoTexto = !!(b1Final && b1Final.html.indexOf('Abrir edital') >= 0);
+      }
       var nav = document.querySelector('.apb-section-menu');
       out.canvasClasse = nav ? nav.className : null;
       out.canvasStyle = nav ? nav.getAttribute('style') : null;
@@ -248,7 +279,7 @@ async function cenarioPersonalizado(url) {
       out.siteStyle = site ? site.getAttribute('style') : null;
       out.siteMargem = siteLink ? getComputedStyle(siteLink).marginLeft : null;
       var html = window.APB.exportarHTML(0);
-      var compacto = html.replace(/\s/g, '');
+      var compacto = html.replace(/\\s/g, '');
       out.exportClasse = html.indexOf('class="section-menu menu-estilo-botao menu-alinhar-right menu-efeito-sombra') >= 0;
       out.exportVars = compacto.indexOf('--menu-gap:24px') >= 0 &&
         compacto.indexOf('--menu-raio:12px') >= 0 &&
@@ -256,6 +287,9 @@ async function cenarioPersonalizado(url) {
         compacto.indexOf('--menu-fundo:#334455') >= 0 &&
         compacto.indexOf('--menu-hover-fundo:#223344') >= 0;
       out.exportCitacao = compacto.indexOf('background:#334455') >= 0 && compacto.indexOf('color:#f8fafc') >= 0;
+      out.exportBotaoClasse = html.indexOf('class="richtext-btn"') >= 0;
+      out.exportBotaoCss = compacto.indexOf('.richtext-btn{display:inline-block') >= 0;
+      out.exportBotaoRico = out.exportBotaoClasse && out.exportBotaoCss;
       out.exportExpandidas = (html.match(/<details class="sec-dobra" open>/g) || []).length === 2;
       out.exportSiteLimpo = html.indexOf('<header class="site-menu">') >= 0 && !/class="site-menu menu-/.test(html);
       out.exportSiteSemVars = !/class="site-menu"[^>]*--menu-gap/.test(html);
@@ -273,6 +307,10 @@ async function cenarioPersonalizado(url) {
       var previewCit = doc ? doc.querySelector('.blk--citacao') : null;
       out.previewCitacaoFundo = previewCit ? getComputedStyle(previewCit).backgroundColor : null;
       out.previewCitacaoTexto = previewCit ? getComputedStyle(previewCit).color : null;
+      var previewBtn = doc ? doc.querySelector('.blk--citacao a.richtext-btn') : null;
+      out.previewBotaoExiste = !!previewBtn;
+      out.previewBotaoFundo = previewBtn ? getComputedStyle(previewBtn).backgroundColor : null;
+      out.previewBotaoTexto = previewBtn ? getComputedStyle(previewBtn).color : null;
       out.previewExpandidas = !!(doc && doc.querySelectorAll('.sec-dobra[open]').length === 2);
       return out;
     })();`
@@ -303,6 +341,15 @@ async function cenarioPersonalizado(url) {
   falhas += checks('citação', [
     ['bloco de citação existe', o.citacaoExiste === true],
     ['fundo inicial da fixture aplicado', o.citacaoFundoInicial === 'rgb(255, 221, 136)'],
+    ['botão dentro da citação existe', o.citacaoBotaoExiste === true],
+    ['botão usa a cor principal no canvas', o.citacaoBotaoFundo === 'rgb(37, 99, 235)'],
+    ['botão usa texto branco no canvas', o.citacaoBotaoTexto === 'rgb(255, 255, 255)'],
+    ['botão não aparece sublinhado', o.citacaoBotaoDecor === 'none'],
+    ['barra de formatação oferece inserir botão', o.temBotaoFmt === true],
+    ['modal de inserir botão abre', o.modalBotaoAberto === true],
+    ['inserção grava a classe richtext-btn', o.botaoInserido === true],
+    ['inserção grava o endereço', o.botaoInseridoHref === true],
+    ['inserção grava o texto do botão', o.botaoInseridoTexto === true],
     ['existe controle de fundo da citação', o.temControleCitacaoFundo === true],
     ['desligar limpa fundo ativo e cor', o.citacaoDesligada && o.citacaoDesligada.fundoAtivo === false && o.citacaoDesligada.fundo === ''],
     ['religar mostra o seletor de cor', o.temControleCitacaoCor === true],
@@ -325,6 +372,7 @@ async function cenarioPersonalizado(url) {
     ['exportação com classes personalizadas', o.exportClasse === true],
     ['exportação com variáveis personalizadas', o.exportVars === true],
     ['exportação com fundo da citação', o.exportCitacao === true],
+    ['exportação preserva botão dentro do texto rico', o.exportBotaoRico === true],
     ['exportação começam expandidas quando configurado', o.exportExpandidas === true],
     ['exportação mantém header do site limpo', o.exportSiteLimpo === true],
     ['exportação não põe variáveis no site', o.exportSiteSemVars === true],
@@ -336,6 +384,9 @@ async function cenarioPersonalizado(url) {
     ['prévia sem style no site', o.previewSiteStyle === null || o.previewSiteStyle === ''],
     ['prévia com fundo da citação', o.previewCitacaoFundo === 'rgb(51, 68, 85)'],
     ['prévia com texto claro na citação', o.previewCitacaoTexto === 'rgb(248, 250, 252)'],
+    ['prévia preserva botão dentro da citação', o.previewBotaoExiste === true],
+    ['prévia aplica a cor principal no botão', o.previewBotaoFundo === 'rgb(37, 99, 235)'],
+    ['prévia aplica texto branco no botão', o.previewBotaoTexto === 'rgb(255, 255, 255)'],
     ['prévia começa com seções expandidas', o.previewExpandidas === true]
   ]);
   falhas += checks('selo de build', conferirSelo(o));

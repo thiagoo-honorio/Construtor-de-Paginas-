@@ -26,6 +26,8 @@ injeta cada fixture no `localStorage` e valida:
 - expansão inicial das seções na exportação (`paginaSecoesExpandidas`): padrão
   recolhido e conteúdo aberto quando configurado;
 - fundo personalizado da citação (ligar/desligar, cor e contraste automático);
+- botão com link dentro de texto rico (classe `richtext-btn` preservada na
+  citação, no canvas, na prévia e na exportação);
 - menu do site intacto (`apb-site-menu` sem classes ou `style` de aparência,
   `margin-left: 18px` preservado, header exportado sem variáveis);
 - exportação sem `<script>` e com CSP `default-src 'none'`;
