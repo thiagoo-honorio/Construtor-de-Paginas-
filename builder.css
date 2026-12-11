@@ -1455,12 +1455,57 @@ body.apb-lock { overflow: hidden !important; }
     animation: apb-pop .16s ease-out;
 }
 @keyframes apb-pop { from { transform: scale(.97); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+#apbRoot .apb-modal-card--wide { max-width: 520px; }
 #apbRoot .apb-modal-card h3 { margin: 0 0 6px; font-size: 17px; font-weight: 800; }
 #apbRoot .apb-modal-card p { margin: 0 0 14px; font-size: 13px; color: var(--apb-texto-2); line-height: 1.55; }
 #apbRoot .apb-modal-field { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; }
 #apbRoot .apb-modal-field[hidden] { display: none; }
 #apbRoot .apb-modal-label { font-size: 11.5px; font-weight: 700; color: var(--apb-texto-2); }
 #apbRoot .apb-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+#apbRoot .apb-btn-aparencia-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 86px;
+    padding: 14px;
+    margin: 2px 0 14px;
+    background: #f8fafc;
+    border: 1px dashed var(--apb-borda);
+    border-radius: 10px;
+    overflow: hidden;
+}
+#apbRoot .apb-btn-aparencia-preview a {
+    display: inline-block;
+    max-width: 100%;
+    font-weight: 700;
+    line-height: 1.3;
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    box-shadow: none;
+}
+#apbRoot .apb-check-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--apb-texto);
+    cursor: pointer;
+}
+#apbRoot .apb-check-inline input { width: 16px; height: 16px; accent-color: var(--apb-azul); }
+#apbRoot .apb-btn-aparencia-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+}
+#apbRoot .apb-btn-aparencia-grid .apb-modal-field { margin-top: 0; }
+#apbRoot .apb-btn-aparencia-dica { margin: 14px 0 0; }
+@media (max-width: 520px) {
+    #apbRoot .apb-btn-aparencia-grid { grid-template-columns: 1fr; }
+}
 
 #apbRoot .apb-lightbox {
     position: fixed;

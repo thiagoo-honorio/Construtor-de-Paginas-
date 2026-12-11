@@ -238,6 +238,111 @@ async function cenarioPersonalizado(url) {
         out.citacaoCorTexto = bq2 ? getComputedStyle(bq2).color : null;
         var finalCit = window.APB.estado().paginas[0].secoes[0].blocos.filter(function (x) { return x.id === 'b3'; })[0];
         out.citacaoEstado = finalCit ? { fundoAtivo: finalCit.fundoAtivo, fundo: finalCit.fundo } : null;
+        var citBtnEditar = document.querySelector('[data-apb-block="b3"] a.richtext-btn');
+        if (citBtnEditar) {
+          citBtnEditar.click();
+          await sleep(300);
+          out.modalEdicaoAberto = document.getElementById('apbModal').classList.contains('apb-aberto');
+          var blocoCitClique = document.querySelector('[data-apb-block="b3"]');
+          out.botaoSelecionaBloco = !!(blocoCitClique && blocoCitClique.classList.contains('apb-selecionado'));
+          out.dicaEdicaoBotao = !!document.querySelector('[data-apb-editar-link]');
+          var inspBtn = document.querySelector('[data-apb-editar-link]');
+          if (inspBtn) {
+            inspBtn.click();
+            await sleep(300);
+            out.modalInspetorAberto = document.getElementById('apbModal').classList.contains('apb-aberto');
+            out.modalInspetorTitulo = document.getElementById('apbModalTitle').textContent;
+            out.modalEdicaoTitulo = out.modalInspetorTitulo;
+            var ie1 = document.getElementById('apbModalInput');
+            var ie2 = document.getElementById('apbModalInput2');
+            out.modalEdicaoTextoInicial = ie1 ? ie1.value : null;
+            out.modalEdicaoUrlInicial = ie2 ? ie2.value : null;
+            if (ie1) ie1.value = 'Inscricoes abertas';
+            if (ie2) ie2.value = 'https://example.com/inscricoes';
+            var okEdit = document.getElementById('apbModalOk');
+            if (okEdit) okEdit.click();
+            await sleep(400);
+            var b3Editado = window.APB.estado().paginas[0].secoes[0].blocos.filter(function (x) { return x.id === 'b3'; })[0];
+            out.botaoEditadoTexto = !!(b3Editado && b3Editado.html.indexOf('Inscricoes abertas') >= 0);
+            out.botaoEditadoUrl = !!(b3Editado && b3Editado.html.indexOf('https://example.com/inscricoes') >= 0);
+            out.botaoEditadoClasse = !!(b3Editado && b3Editado.html.indexOf('class="richtext-btn"') >= 0);
+            out.botaoEditadoTextoAntigo = !!(b3Editado && b3Editado.html.indexOf('Saiba mais') >= 0);
+            var citBtnDepois = document.querySelector('[data-apb-block="b3"] a.richtext-btn');
+            out.botaoEditadoNoCanvas = !!(citBtnDepois && citBtnDepois.textContent === 'Inscricoes abertas' && citBtnDepois.getAttribute('href') === 'https://example.com/inscricoes');
+          }
+          var apBtn = document.querySelector('[data-apb-aparencia-botao]');
+          out.temAparenciaBotao = !!apBtn;
+          if (apBtn) {
+            apBtn.click();
+            await sleep(300);
+            out.modalAparenciaAberto = document.getElementById('apbBtnModal').classList.contains('apb-aberto');
+            out.modalAparenciaTitulo = document.getElementById('apbBtnModalTitle').textContent;
+            var usarTema = document.getElementById('apbBtnUsarTema');
+            out.aparenciaInicialTema = !!(usarTema && usarTema.checked);
+            if (usarTema && usarTema.checked) usarTema.click();
+            var corFundoBtn = document.getElementById('apbBtnFundo');
+            var corTextoBtn = document.getElementById('apbBtnTextoCor');
+            var formatoBtn = document.getElementById('apbBtnFormato');
+            var tamanhoBtn = document.getElementById('apbBtnTamanho');
+            if (corFundoBtn) corFundoBtn.value = '#112233';
+            if (corTextoBtn) corTextoBtn.value = '#ffcc00';
+            if (formatoBtn) formatoBtn.value = 'pilula';
+            if (tamanhoBtn) tamanhoBtn.value = 'grande';
+            [corFundoBtn, corTextoBtn, formatoBtn, tamanhoBtn].forEach(function (c) {
+              if (c) {
+                c.dispatchEvent(new Event('input', { bubbles: true }));
+                c.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+            });
+            var aplicarBtn = document.getElementById('apbBtnOk');
+            if (aplicarBtn) aplicarBtn.click();
+            await sleep(400);
+            var b3Aparencia = window.APB.estado().paginas[0].secoes[0].blocos.filter(function (x) { return x.id === 'b3'; })[0];
+            out.aparenciaEstado = b3Aparencia ? b3Aparencia.html : '';
+            out.aparenciaSalva = !!(b3Aparencia &&
+              b3Aparencia.html.indexOf('background-color:#112233') >= 0 &&
+              b3Aparencia.html.indexOf('color:#ffcc00') >= 0 &&
+              b3Aparencia.html.indexOf('border-radius:999px') >= 0 &&
+              b3Aparencia.html.indexOf('padding:13px 26px') >= 0 &&
+              b3Aparencia.html.indexOf('font-size:16px') >= 0);
+            var btnCanvas = document.querySelector('[data-apb-block="b3"] a.richtext-btn');
+            out.aparenciaCanvas = btnCanvas ? {
+              fundo: getComputedStyle(btnCanvas).backgroundColor,
+              texto: getComputedStyle(btnCanvas).color,
+              raio: getComputedStyle(btnCanvas).borderTopLeftRadius,
+              padding: getComputedStyle(btnCanvas).paddingLeft,
+              fonte: getComputedStyle(btnCanvas).fontSize
+            } : null;
+            var htmlAparencia = window.APB.exportarHTML(0);
+            out.aparenciaExport = htmlAparencia.indexOf('background-color:#112233') >= 0 &&
+              htmlAparencia.indexOf('color:#ffcc00') >= 0 &&
+              htmlAparencia.indexOf('border-radius:999px') >= 0 &&
+              htmlAparencia.indexOf('padding:13px 26px') >= 0 &&
+              htmlAparencia.indexOf('font-size:16px') >= 0;
+            var apBtnReset = document.querySelector('[data-apb-aparencia-botao]');
+            if (apBtnReset) {
+              apBtnReset.click();
+              await sleep(300);
+              var usarTemaReset = document.getElementById('apbBtnUsarTema');
+              out.aparenciaResetTemaDesmarcado = !!(usarTemaReset && !usarTemaReset.checked);
+              if (usarTemaReset && !usarTemaReset.checked) usarTemaReset.click();
+              var aplicarReset = document.getElementById('apbBtnOk');
+              if (aplicarReset) aplicarReset.click();
+              await sleep(400);
+            }
+            var b3Reset = window.APB.estado().paginas[0].secoes[0].blocos.filter(function (x) { return x.id === 'b3'; })[0];
+            out.aparenciaResetEstado = !!(b3Reset &&
+              b3Reset.html.indexOf('background-color') < 0 &&
+              b3Reset.html.indexOf('border-radius:999px') < 0 &&
+              b3Reset.html.indexOf('padding:13px 26px') < 0 &&
+              b3Reset.html.indexOf('font-size:16px') < 0);
+            var btnResetCanvas = document.querySelector('[data-apb-block="b3"] a.richtext-btn');
+            out.aparenciaResetCanvas = btnResetCanvas ? {
+              fundo: getComputedStyle(btnResetCanvas).backgroundColor,
+              texto: getComputedStyle(btnResetCanvas).color
+            } : null;
+          }
+        }
       }
       var b1Rich = document.querySelector('[data-apb-block="b1"] .apb-rich');
       if (b1Rich) {
@@ -263,6 +368,34 @@ async function cenarioPersonalizado(url) {
         out.botaoInserido = !!(b1Final && b1Final.html.indexOf('class="richtext-btn"') >= 0);
         out.botaoInseridoHref = !!(b1Final && b1Final.html.indexOf('https://example.com/edital') >= 0);
         out.botaoInseridoTexto = !!(b1Final && b1Final.html.indexOf('Abrir edital') >= 0);
+        var richSeg = document.querySelector('[data-apb-block="b1"] .apb-rich');
+        var btnSeg = richSeg ? richSeg.querySelector('a.richtext-btn') : null;
+        if (btnSeg) {
+          btnSeg.style.position = 'fixed';
+          btnSeg.style.backgroundImage = 'url(javascript:alert(1))';
+          btnSeg.style.backgroundColor = '#123456';
+          var linkSeg = document.createElement('a');
+          linkSeg.setAttribute('href', 'https://example.com/link');
+          linkSeg.textContent = 'Link';
+          linkSeg.style.backgroundColor = '#654321';
+          linkSeg.style.borderRadius = '999px';
+          linkSeg.style.color = '#abcdef';
+          richSeg.appendChild(linkSeg);
+          richSeg.dispatchEvent(new Event('input', { bubbles: true }));
+          await sleep(300);
+          window.APB.render();
+          await sleep(250);
+          var btnSegDepois = document.querySelector('[data-apb-block="b1"] a.richtext-btn');
+          var linkSegDepois = document.querySelector('[data-apb-block="b1"] .apb-rich a[href="https://example.com/link"]');
+          var estiloBtn = btnSegDepois ? (btnSegDepois.getAttribute('style') || '') : '';
+          var estiloLink = linkSegDepois ? (linkSegDepois.getAttribute('style') || '') : '';
+          out.sanitAparenciaBotao = estiloBtn.indexOf('background-color:#123456') >= 0 &&
+            estiloBtn.indexOf('position') < 0 &&
+            estiloBtn.indexOf('background-image') < 0;
+          out.sanitLinkComum = estiloLink.indexOf('color:#abcdef') >= 0 &&
+            estiloLink.indexOf('background-color') < 0 &&
+            estiloLink.indexOf('border-radius') < 0;
+        }
       }
       var nav = document.querySelector('.apb-section-menu');
       out.canvasClasse = nav ? nav.className : null;
@@ -290,6 +423,7 @@ async function cenarioPersonalizado(url) {
       out.exportBotaoClasse = html.indexOf('class="richtext-btn"') >= 0;
       out.exportBotaoCss = compacto.indexOf('.richtext-btn{display:inline-block') >= 0;
       out.exportBotaoRico = out.exportBotaoClasse && out.exportBotaoCss;
+      out.exportBotaoEditado = html.indexOf('Inscricoes abertas') >= 0 && html.indexOf('https://example.com/inscricoes') >= 0;
       out.exportExpandidas = (html.match(/<details class="sec-dobra" open>/g) || []).length === 2;
       out.exportSiteLimpo = html.indexOf('<header class="site-menu">') >= 0 && !/class="site-menu menu-/.test(html);
       out.exportSiteSemVars = !/class="site-menu"[^>]*--menu-gap/.test(html);
@@ -311,6 +445,7 @@ async function cenarioPersonalizado(url) {
       out.previewBotaoExiste = !!previewBtn;
       out.previewBotaoFundo = previewBtn ? getComputedStyle(previewBtn).backgroundColor : null;
       out.previewBotaoTexto = previewBtn ? getComputedStyle(previewBtn).color : null;
+      out.previewBotaoEditado = !!(previewBtn && previewBtn.textContent === 'Inscricoes abertas' && previewBtn.getAttribute('href') === 'https://example.com/inscricoes');
       out.previewExpandidas = !!(doc && doc.querySelectorAll('.sec-dobra[open]').length === 2);
       return out;
     })();`
@@ -357,6 +492,44 @@ async function cenarioPersonalizado(url) {
     ['texto fica claro em fundo escuro', o.citacaoCorTexto === 'rgb(248, 250, 252)'],
     ['estado guarda fundo ativo e cor', o.citacaoEstado && o.citacaoEstado.fundoAtivo === true && o.citacaoEstado.fundo === '#334455']
   ]);
+  falhas += checks('edição do botão', [
+    ['clicar no botão não abre o modal de edição', o.modalEdicaoAberto === false],
+    ['clicar no botão seleciona o bloco', o.botaoSelecionaBloco === true],
+    ['modal de edição identifica o botão', o.modalEdicaoTitulo === 'Editar botão'],
+    ['modal preenche o texto atual', o.modalEdicaoTextoInicial === 'Saiba mais'],
+    ['modal preenche o endereço atual', o.modalEdicaoUrlInicial === 'https://example.com'],
+    ['inspetor indica como editar o botão', o.dicaEdicaoBotao === true],
+    ['botão do inspetor abre o modal', o.modalInspetorAberto === true],
+    ['modal do inspetor identifica o botão', o.modalInspetorTitulo === 'Editar botão'],
+    ['edição grava o novo texto', o.botaoEditadoTexto === true],
+    ['edição grava o novo endereço', o.botaoEditadoUrl === true],
+    ['edição mantém a classe do botão', o.botaoEditadoClasse === true],
+    ['edição remove o texto antigo', o.botaoEditadoTextoAntigo === false],
+    ['edição atualiza o canvas', o.botaoEditadoNoCanvas === true]
+  ]);
+  falhas += checks('aparência do botão', [
+    ['inspetor oferece o botão de aparência', o.temAparenciaBotao === true],
+    ['modal de aparência abre', o.modalAparenciaAberto === true],
+    ['modal de aparência tem o título certo', o.modalAparenciaTitulo === 'Aparência do botão'],
+    ['aparência começa no padrão do tema', o.aparenciaInicialTema === true],
+    ['aparência grava fundo, texto, formato e tamanho', o.aparenciaSalva === true],
+    ['aparência aplicada no canvas', !!(o.aparenciaCanvas &&
+      o.aparenciaCanvas.fundo === 'rgb(17, 34, 51)' &&
+      o.aparenciaCanvas.texto === 'rgb(255, 204, 0)' &&
+      o.aparenciaCanvas.raio === '999px' &&
+      o.aparenciaCanvas.padding === '26px' &&
+      o.aparenciaCanvas.fonte === '16px')],
+    ['aparência aparece na exportação', o.aparenciaExport === true],
+    ['reabrir mostra que o tema está desmarcado', o.aparenciaResetTemaDesmarcado === true],
+    ['voltar ao tema limpa a aparência do estado', o.aparenciaResetEstado === true],
+    ['voltar ao tema restaura as cores do canvas', !!(o.aparenciaResetCanvas &&
+      o.aparenciaResetCanvas.fundo === 'rgb(37, 99, 235)' &&
+      o.aparenciaResetCanvas.texto === 'rgb(255, 255, 255)')]
+  ]);
+  falhas += checks('sanitização da aparência', [
+    ['botão inline mantém só propriedades seguras', o.sanitAparenciaBotao === true],
+    ['link comum continua só com cor/fonte', o.sanitLinkComum === true]
+  ]);
   falhas += checks('canvas', [
     ['classes botao/direita/sombra', (o.canvasClasse || '').indexOf('apb-menu-estilo-botao') >= 0 && (o.canvasClasse || '').indexOf('apb-menu-alinhar-right') >= 0 && (o.canvasClasse || '').indexOf('apb-menu-efeito-sombra') >= 0],
     ['style com gap/cor', (o.canvasStyle || '').replace(/\s/g, '').indexOf('--menu-gap:24px') >= 0 && (o.canvasStyle || '').replace(/\s/g, '').indexOf('--menu-fundo:#334455') >= 0],
@@ -373,6 +546,7 @@ async function cenarioPersonalizado(url) {
     ['exportação com variáveis personalizadas', o.exportVars === true],
     ['exportação com fundo da citação', o.exportCitacao === true],
     ['exportação preserva botão dentro do texto rico', o.exportBotaoRico === true],
+    ['exportação reflete o botão editado', o.exportBotaoEditado === true],
     ['exportação começam expandidas quando configurado', o.exportExpandidas === true],
     ['exportação mantém header do site limpo', o.exportSiteLimpo === true],
     ['exportação não põe variáveis no site', o.exportSiteSemVars === true],
@@ -387,6 +561,7 @@ async function cenarioPersonalizado(url) {
     ['prévia preserva botão dentro da citação', o.previewBotaoExiste === true],
     ['prévia aplica a cor principal no botão', o.previewBotaoFundo === 'rgb(37, 99, 235)'],
     ['prévia aplica texto branco no botão', o.previewBotaoTexto === 'rgb(255, 255, 255)'],
+    ['prévia reflete o botão editado', o.previewBotaoEditado === true],
     ['prévia começa com seções expandidas', o.previewExpandidas === true]
   ]);
   falhas += checks('selo de build', conferirSelo(o));

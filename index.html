@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-build="16250afe14ff">
+<html lang="pt-BR" data-build="df0473fafeb0">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1464,12 +1464,57 @@ body.apb-lock { overflow: hidden !important; }
     animation: apb-pop .16s ease-out;
 }
 @keyframes apb-pop { from { transform: scale(.97); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+#apbRoot .apb-modal-card--wide { max-width: 520px; }
 #apbRoot .apb-modal-card h3 { margin: 0 0 6px; font-size: 17px; font-weight: 800; }
 #apbRoot .apb-modal-card p { margin: 0 0 14px; font-size: 13px; color: var(--apb-texto-2); line-height: 1.55; }
 #apbRoot .apb-modal-field { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; }
 #apbRoot .apb-modal-field[hidden] { display: none; }
 #apbRoot .apb-modal-label { font-size: 11.5px; font-weight: 700; color: var(--apb-texto-2); }
 #apbRoot .apb-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+#apbRoot .apb-btn-aparencia-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 86px;
+    padding: 14px;
+    margin: 2px 0 14px;
+    background: #f8fafc;
+    border: 1px dashed var(--apb-borda);
+    border-radius: 10px;
+    overflow: hidden;
+}
+#apbRoot .apb-btn-aparencia-preview a {
+    display: inline-block;
+    max-width: 100%;
+    font-weight: 700;
+    line-height: 1.3;
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    box-shadow: none;
+}
+#apbRoot .apb-check-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--apb-texto);
+    cursor: pointer;
+}
+#apbRoot .apb-check-inline input { width: 16px; height: 16px; accent-color: var(--apb-azul); }
+#apbRoot .apb-btn-aparencia-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+}
+#apbRoot .apb-btn-aparencia-grid .apb-modal-field { margin-top: 0; }
+#apbRoot .apb-btn-aparencia-dica { margin: 14px 0 0; }
+@media (max-width: 520px) {
+    #apbRoot .apb-btn-aparencia-grid { grid-template-columns: 1fr; }
+}
 
 #apbRoot .apb-lightbox {
     position: fixed;
@@ -2227,6 +2272,8 @@ body.apb-lock { overflow: hidden !important; }
     let imagemUrlSemSrcNoFoco = false;
     let imagemLadoUrlSemSrcNoFoco = false;
     let modalResolver = null;
+    let aparenciaCampo = null;
+    let aparenciaAncora = null;
     let refs = {};
     let sequencia = 0;
 
@@ -2616,8 +2663,61 @@ body.apb-lock { overflow: hidden !important; }
         return cor(v, '');
     }
 
-    // Mantém apenas color/font-family seguros no atributo style.
-    function estiloPermitido(valor) {
+    // Só o botão inline pode guardar aparência própria; ele continua usando a classe richtext-btn.
+    const PROPS_APARENCIA_BOTAO = [
+        'background-color', 'color', 'border-radius', 'padding', 'font-size', 'font-weight',
+        'border-color', 'border-width', 'border-style'
+    ];
+
+    function valorAparenciaBotao(prop, val) {
+        const v = String(val == null ? '' : val).trim();
+        if (prop === 'background-color' || prop === 'color' || prop === 'border-color') {
+            return corCss(v);
+        }
+        if (prop === 'border-radius') {
+            const m = v.match(/^(\d{1,4})(px|%)?$/i);
+            if (!m) return '';
+            const n = parseInt(m[1], 10);
+            if (m[2] === '%') return Math.min(50, n) + '%';
+            return Math.min(999, n) + 'px';
+        }
+        if (prop === 'padding') {
+            if (!/^\d{1,2}px(?:\s+\d{1,2}px){0,3}$/i.test(v)) return '';
+            const partes = v.toLowerCase().split(/\s+/).map(function (parte) {
+                return parseInt(parte, 10);
+            });
+            if (partes.some(function (n) { return n > 60; })) return '';
+            return partes.map(function (n) { return n + 'px'; }).join(' ');
+        }
+        if (prop === 'font-size') {
+            const m = v.match(/^(\d{1,2})px$/i);
+            if (!m) return '';
+            const n = parseInt(m[1], 10);
+            if (n < 8 || n > 40) return '';
+            return n + 'px';
+        }
+        if (prop === 'font-weight') {
+            const w = v.toLowerCase();
+            if (w === 'normal') return '400';
+            if (w === 'bold') return '700';
+            if (w === '400' || w === '600' || w === '700') return w;
+            return '';
+        }
+        if (prop === 'border-width') {
+            const m = v.match(/^(\d{1,2})px$/i);
+            if (!m) return '';
+            const n = parseInt(m[1], 10);
+            if (n > 12) return '';
+            return n + 'px';
+        }
+        if (prop === 'border-style') {
+            return /^(none|solid|dashed|dotted)$/i.test(v) ? v.toLowerCase() : '';
+        }
+        return '';
+    }
+
+    // Mantém apenas color/font-family em qualquer elemento e, no botão inline, também a aparência segura.
+    function estiloPermitido(valor, permitirAparenciaBotao) {
         const bruto = String(valor == null ? '' : valor);
         if (!bruto) return '';
         const partes = [];
@@ -2632,6 +2732,9 @@ body.apb-lock { overflow: hidden !important; }
             } else if (prop === 'font-family') {
                 const familia = familiaFontePermitida(val);
                 if (familia) partes.push('font-family:' + familia);
+            } else if (permitirAparenciaBotao && PROPS_APARENCIA_BOTAO.indexOf(prop) >= 0) {
+                const seguro = valorAparenciaBotao(prop, val);
+                if (seguro) partes.push(prop + ':' + seguro);
             }
         });
         return partes.join(';');
@@ -2675,12 +2778,14 @@ body.apb-lock { overflow: hidden !important; }
                 return;
             }
             const el = document.createElement(tag);
-            const estilo = estiloPermitido(no.getAttribute('style'));
+            const ehBotaoInline = tag === 'a' &&
+                (no.getAttribute('class') || '').split(/\s+/).indexOf('richtext-btn') >= 0;
+            const estilo = estiloPermitido(no.getAttribute('style'), ehBotaoInline);
             if (estilo) el.setAttribute('style', estilo);
             if (tag === 'a') {
                 const href = urlSegura(no.getAttribute('href'));
                 if (href) el.setAttribute('href', href);
-                if ((no.getAttribute('class') || '').split(/\s+/).indexOf('richtext-btn') >= 0) {
+                if (ehBotaoInline) {
                     el.setAttribute('class', 'richtext-btn');
                 }
                 if (no.getAttribute('target') === '_blank') {
@@ -3817,6 +3922,7 @@ body.apb-lock { overflow: hidden !important; }
       <button type="button" data-cmd="insertOrderedList" title="Lista numerada">1.</button>
       <button type="button" data-cmd="createLink" title="Inserir link">🔗</button>
       <button type="button" data-cmd="createBotao" title="Inserir botão com link">Botão</button>
+      <button type="button" data-cmd="botaoAparencia" title="Editar fundo, formato, tamanho e cores do botão" hidden>Aparência</button>
       <button type="button" data-cmd="unlink" title="Remover link">⛓</button>
       <button type="button" data-cmd="removeFormat" title="Limpar formatação">⌫</button>
     </div>
@@ -3838,6 +3944,48 @@ body.apb-lock { overflow: hidden !important; }
         <div class="apb-modal-actions">
           <button class="apb-btn" id="apbModalCancel" type="button">Cancelar</button>
           <button class="apb-btn apb-btn--primary" id="apbModalOk" type="button">Confirmar</button>
+        </div>
+      </div>
+    </div>
+    <div class="apb-modal" id="apbBtnModal" role="dialog" aria-modal="true" aria-labelledby="apbBtnModalTitle">
+      <div class="apb-modal-card apb-modal-card--wide">
+        <h3 id="apbBtnModalTitle">Aparência do botão</h3>
+        <p>Escolha o fundo, o formato, o tamanho e a cor do texto. O botão continua funcionando como link normalmente.</p>
+        <div class="apb-btn-aparencia-preview" aria-hidden="true"><a id="apbBtnPreview" href="#">Texto do botão</a></div>
+        <label class="apb-check-inline" for="apbBtnUsarTema">
+          <input type="checkbox" id="apbBtnUsarTema">
+          <span>Usar o padrão do tema</span>
+        </label>
+        <div class="apb-btn-aparencia-grid">
+          <label class="apb-modal-field" for="apbBtnFundo">
+            <span class="apb-modal-label">Cor de fundo</span>
+            <input class="apb-input" id="apbBtnFundo" type="color">
+          </label>
+          <label class="apb-modal-field" for="apbBtnTextoCor">
+            <span class="apb-modal-label">Cor do texto</span>
+            <input class="apb-input" id="apbBtnTextoCor" type="color">
+          </label>
+          <label class="apb-modal-field" for="apbBtnFormato">
+            <span class="apb-modal-label">Formato</span>
+            <select class="apb-input" id="apbBtnFormato">
+              <option value="quadrado">Quadrado</option>
+              <option value="arredondado">Arredondado</option>
+              <option value="pilula">Pílula</option>
+            </select>
+          </label>
+          <label class="apb-modal-field" for="apbBtnTamanho">
+            <span class="apb-modal-label">Tamanho</span>
+            <select class="apb-input" id="apbBtnTamanho">
+              <option value="pequeno">Pequeno</option>
+              <option value="medio">Médio</option>
+              <option value="grande">Grande</option>
+            </select>
+          </label>
+        </div>
+        <p class="apb-hint apb-btn-aparencia-dica">Com “Usar o padrão do tema” marcado, o botão mantém o contraste automático em hero e seções de fundo escuro.</p>
+        <div class="apb-modal-actions">
+          <button class="apb-btn" id="apbBtnCancel" type="button">Cancelar</button>
+          <button class="apb-btn apb-btn--primary" id="apbBtnOk" type="button">Aplicar</button>
         </div>
       </div>
     </div>
@@ -3882,6 +4030,15 @@ body.apb-lock { overflow: hidden !important; }
             modalInput2: document.getElementById('apbModalInput2'),
             modalOk: document.getElementById('apbModalOk'),
             modalCancel: document.getElementById('apbModalCancel'),
+            btnModal: document.getElementById('apbBtnModal'),
+            btnUsarTema: document.getElementById('apbBtnUsarTema'),
+            btnFundo: document.getElementById('apbBtnFundo'),
+            btnTextoCor: document.getElementById('apbBtnTextoCor'),
+            btnFormato: document.getElementById('apbBtnFormato'),
+            btnTamanho: document.getElementById('apbBtnTamanho'),
+            btnPreview: document.getElementById('apbBtnPreview'),
+            btnOk: document.getElementById('apbBtnOk'),
+            btnCancel: document.getElementById('apbBtnCancel'),
             lightbox: document.getElementById('apbLightbox'),
             lightboxFechar: document.getElementById('apbLightboxFechar'),
             lightboxImg: document.getElementById('apbLightboxImg'),
@@ -3932,6 +4089,7 @@ body.apb-lock { overflow: hidden !important; }
         esconderMenuExport();
         esconderFmtbar();
         fecharModal(null);
+        fecharAparenciaBotao();
         fecharLightbox();
         refs.root.classList.remove('apb-open', 'apb-show-left', 'apb-show-right');
         refs.root.setAttribute('aria-hidden', 'true');
@@ -4779,6 +4937,17 @@ body.apb-lock { overflow: hidden !important; }
 
     function inspBloco(b) {
         const alinhamentos = [{ v: 'left', l: 'À esquerda' }, { v: 'center', l: 'Centralizado' }, { v: 'right', l: 'À direita' }];
+        const temBotaoInline = /class=["'][^"']*\brichtext-btn\b/.test(String(b.html || ''));
+        const temLinkInline = /<a\b[^>]*\bhref=/i.test(String(b.html || ''));
+        const dicaBotao = temLinkInline
+            ? '<div class="apb-insp-actions">' +
+                '<button class="apb-btn apb-btn--sm" type="button" data-apb-editar-link="1">' + (temBotaoInline ? 'Editar botão do texto' : 'Editar link do texto') + '</button>' +
+                (temBotaoInline ? '<button class="apb-btn apb-btn--sm" type="button" data-apb-aparencia-botao="1">Aparência do botão</button>' : '') +
+              '</div>' +
+              '<p class="apb-hint">' + (temBotaoInline
+                  ? 'Clique no botão dentro do texto (ou use os botões acima) para editar texto, endereço, fundo, formato e cores.'
+                  : 'Clique no link dentro do texto (ou use o botão acima) para editar o texto e o endereço.') + '</p>'
+            : '';
         let especifico = '';
         if (b.tipo === 'titulo') {
             especifico = campo('Texto do título', 'blocoTexto', b.texto, { placeholder: 'Título' }) +
@@ -4786,13 +4955,15 @@ body.apb-lock { overflow: hidden !important; }
                 campo('Alinhamento', 'blocoAlinhamento', b.alinhamento, { tipo: 'select', opcoes: alinhamentos });
         } else if (b.tipo === 'texto' || b.tipo === 'lista') {
             especifico = campo('Alinhamento', 'blocoAlinhamento', b.alinhamento, { tipo: 'select', opcoes: alinhamentos }) +
-                '<p class="apb-hint">Edite o conteúdo diretamente na página. Use a barra de formatação que aparece ao clicar no texto.</p>';
+                '<p class="apb-hint">Edite o conteúdo diretamente na página. Use a barra de formatação que aparece ao clicar no texto.</p>' +
+                dicaBotao;
         } else if (b.tipo === 'citacao') {
             especifico = campo('Autor (opcional)', 'blocoAutor', b.autor || '', { placeholder: 'Nome do autor' }) +
                 campo('Alinhamento', 'blocoAlinhamento', b.alinhamento, { tipo: 'select', opcoes: alinhamentos }) +
                 campo('Fundo personalizado', 'blocoCitacaoFundoAtivo', b.fundoAtivo === true, { tipo: 'checkbox', hint: 'Desligado = fundo suave do tema.' }) +
                 (b.fundoAtivo ? campo('Cor de fundo', 'blocoCitacaoFundo', b.fundo || '#eef2ff', { tipo: 'color', hint: 'O texto muda automaticamente entre claro e escuro para manter a leitura.' }) : '') +
-                '<p class="apb-hint">Edite a citação na página.</p>';
+                '<p class="apb-hint">Edite a citação na página.</p>' +
+                dicaBotao;
         } else if (b.tipo === 'imagem') {
             especifico = campo('Endereço da imagem', 'blocoImagemUrl', b.src, { placeholder: 'https://... ou envie um arquivo', hint: 'Prefira enviar a imagem para que a página funcione sem internet.' }) +
                 '<button class="apb-btn apb-btn--sm" type="button" data-apb-block-action="upload">Enviar imagem do computador</button>' +
@@ -5631,6 +5802,24 @@ body.apb-lock { overflow: hidden !important; }
             seletorFonte.value = canon ? nomeFonteDaFamilia(canon) : '';
         }
         if (seletorCor && corAtual) seletorCor.value = corAtual;
+        const btnLink = refs.fmtbar.querySelector('[data-cmd="createLink"]');
+        const btnBotao = refs.fmtbar.querySelector('[data-cmd="createBotao"]');
+        const btnAparencia = refs.fmtbar.querySelector('[data-cmd="botaoAparencia"]');
+        const linkAtual = dentro ? (linksNaSelecao(campoAtivo)[0] || null) : null;
+        const linkEhBotao = !!(linkAtual && linkAtual.classList.contains('richtext-btn'));
+        if (btnBotao) {
+            btnBotao.textContent = linkEhBotao ? 'Editar botão' : 'Botão';
+            btnBotao.title = linkEhBotao ? 'Editar o texto e o endereço do botão' : 'Inserir botão com link';
+        }
+        if (btnAparencia) {
+            btnAparencia.hidden = !linkEhBotao;
+            btnAparencia.title = 'Editar fundo, formato, tamanho e cores do botão';
+        }
+        if (btnLink) {
+            const linkComum = !!(linkAtual && !linkEhBotao);
+            btnLink.textContent = linkComum ? 'Editar link' : '🔗';
+            btnLink.title = linkComum ? 'Editar o texto e o endereço do link' : 'Inserir link';
+        }
     }
 
     function aplicarComStyle(cmd, valor) {
@@ -5710,34 +5899,189 @@ body.apb-lock { overflow: hidden !important; }
         salvarSelecaoFmt();
     }
 
-    function pedirLink(el, intervalo, textoInicial, urlInicial, comoBotao) {
+    const FORMATOS_BOTAO_INLINE = [
+        { v: 'quadrado', l: 'Quadrado', raio: '0px' },
+        { v: 'arredondado', l: 'Arredondado', raio: '8px' },
+        { v: 'pilula', l: 'Pílula', raio: '999px' }
+    ];
+
+    const TAMANHOS_BOTAO_INLINE = {
+        pequeno: { padding: '6px 12px', fontSize: '13px' },
+        medio: { padding: '10px 20px', fontSize: '14px' },
+        grande: { padding: '13px 26px', fontSize: '16px' }
+    };
+
+    // Lê o que está visível no botão para abrir o editor já preenchido.
+    function lerAparenciaBotao(ancora) {
+        const pg = paginaAtual();
+        const tema = pg && pg.tema ? pg.tema.primaria : '#2563eb';
+        const visual = getComputedStyle(ancora);
+        const inline = ancora.style;
+        const propsInline = ['background-color', 'border-radius', 'padding', 'font-size', 'font-weight'];
+        const temAparencia = propsInline.some(function (prop) {
+            return !!String(inline.getPropertyValue(prop) || '').trim();
+        });
+        const raio = parseFloat(visual.borderTopLeftRadius || visual.borderRadius || '8');
+        const padEsq = parseFloat(visual.paddingLeft || '20');
+        return {
+            padrao: !temAparencia,
+            fundo: corCss(visual.backgroundColor) || tema,
+            texto: corCss(visual.color) || '#ffffff',
+            formato: !isFinite(raio) || raio <= 1 ? 'quadrado' : (raio >= 100 ? 'pilula' : 'arredondado'),
+            tamanho: !isFinite(padEsq) || padEsq <= 14 ? 'pequeno' : (padEsq <= 23 ? 'medio' : 'grande')
+        };
+    }
+
+    function raioDoFormatoBotao(formato) {
+        const achado = FORMATOS_BOTAO_INLINE.find(function (item) { return item.v === formato; });
+        return achado ? achado.raio : '8px';
+    }
+
+    function aparenciaDoFormularioBotao() {
+        const usarTema = !!(refs.btnUsarTema && refs.btnUsarTema.checked);
+        const formato = refs.btnFormato ? refs.btnFormato.value : 'arredondado';
+        const tamanho = refs.btnTamanho ? refs.btnTamanho.value : 'medio';
+        return {
+            padrao: usarTema,
+            fundo: corCss(refs.btnFundo ? refs.btnFundo.value : '') || '#2563eb',
+            texto: corCss(refs.btnTextoCor ? refs.btnTextoCor.value : '') || '#ffffff',
+            formato: FORMATOS_BOTAO_INLINE.some(function (item) { return item.v === formato; }) ? formato : 'arredondado',
+            tamanho: TAMANHOS_BOTAO_INLINE[tamanho] ? tamanho : 'medio'
+        };
+    }
+
+    function atualizarPreviewAparenciaBotao() {
+        if (!refs.btnPreview) return;
+        const ap = aparenciaDoFormularioBotao();
+        const tamanho = TAMANHOS_BOTAO_INLINE[ap.tamanho];
+        refs.btnPreview.textContent = aparenciaAncora
+            ? String(aparenciaAncora.textContent || 'Texto do botão').replace(/\s+/g, ' ').trim() || 'Texto do botão'
+            : 'Texto do botão';
+        refs.btnPreview.style.backgroundColor = ap.fundo;
+        refs.btnPreview.style.color = ap.texto;
+        refs.btnPreview.style.borderRadius = raioDoFormatoBotao(ap.formato);
+        refs.btnPreview.style.padding = tamanho.padding;
+        refs.btnPreview.style.fontSize = tamanho.fontSize;
+    }
+
+    function sincronizarFormularioAparenciaBotao() {
+        const usarTema = !!(refs.btnUsarTema && refs.btnUsarTema.checked);
+        [refs.btnFundo, refs.btnTextoCor, refs.btnFormato, refs.btnTamanho].forEach(function (controle) {
+            if (controle) controle.disabled = usarTema;
+        });
+        atualizarPreviewAparenciaBotao();
+    }
+
+    function fecharAparenciaBotao() {
+        if (refs.btnModal) refs.btnModal.classList.remove('apb-aberto');
+        aparenciaCampo = null;
+        aparenciaAncora = null;
+    }
+
+    function abrirAparenciaBotao(campo, ancora) {
+        if (!refs.btnModal || !ancora || ancora.tagName !== 'A') return;
+        aparenciaCampo = campo || null;
+        aparenciaAncora = ancora;
+        const ap = lerAparenciaBotao(ancora);
+        if (refs.btnUsarTema) refs.btnUsarTema.checked = ap.padrao;
+        if (refs.btnFundo) refs.btnFundo.value = ap.fundo;
+        if (refs.btnTextoCor) refs.btnTextoCor.value = ap.texto;
+        if (refs.btnFormato) refs.btnFormato.value = ap.formato;
+        if (refs.btnTamanho) refs.btnTamanho.value = ap.tamanho;
+        sincronizarFormularioAparenciaBotao();
+        refs.btnModal.classList.add('apb-aberto');
+        setTimeout(function () {
+            if (refs.btnUsarTema) refs.btnUsarTema.focus();
+        }, 30);
+    }
+
+    function aplicarAparenciaBotao() {
+        const ancora = aparenciaAncora;
+        const campo = aparenciaCampo && document.body.contains(aparenciaCampo)
+            ? aparenciaCampo
+            : (ancora && ancora.closest ? ancora.closest('[contenteditable="true"]') : null);
+        if (!ancora || !document.body.contains(ancora) || !campo) {
+            toast('O botão não está mais disponível. Selecione-o novamente no texto.', 'aviso');
+            fecharAparenciaBotao();
+            return;
+        }
+        const ap = aparenciaDoFormularioBotao();
+        const tamanho = TAMANHOS_BOTAO_INLINE[ap.tamanho];
+        flushEdicao();
+        const antes = snapshot();
+        PROPS_APARENCIA_BOTAO.forEach(function (prop) {
+            ancora.style.removeProperty(prop);
+        });
+        if (!ap.padrao) {
+            ancora.style.setProperty('background-color', ap.fundo);
+            ancora.style.setProperty('color', ap.texto);
+            ancora.style.setProperty('border-radius', raioDoFormatoBotao(ap.formato));
+            ancora.style.setProperty('padding', tamanho.padding);
+            ancora.style.setProperty('font-size', tamanho.fontSize);
+        }
+        if (!String(ancora.getAttribute('style') || '').trim()) ancora.removeAttribute('style');
+        aoEditarCampo(campo);
+        empurrarHistorico(antes);
+        marcarSujo();
+        fecharAparenciaBotao();
+        renderTudo();
+        toast(ap.padrao ? 'Botão voltou ao padrão do tema.' : 'Aparência do botão atualizada.', 'ok');
+    }
+
+    function pedirLink(el, intervalo, textoInicial, urlInicial, comoBotao, ancora) {
+        const editando = !!(ancora && ancora.tagName === 'A');
+        const ehBotao = editando ? ancora.classList.contains('richtext-btn') : !!comoBotao;
         abrirModal({
-            titulo: comoBotao ? 'Inserir botão' : 'Inserir link',
-            texto: comoBotao
-                ? 'O texto abaixo é o que aparece dentro do botão. O endereço é para onde ele leva quem clicar.'
-                : 'O texto abaixo é o que aparece na página. O endereço é para onde o link leva quem clicar.',
+            titulo: editando ? (ehBotao ? 'Editar botão' : 'Editar link') : (comoBotao ? 'Inserir botão' : 'Inserir link'),
+            texto: editando
+                ? (ehBotao
+                    ? 'Altere o texto e o endereço. Para mudar fundo, formato e cores, use “Aparência do botão” na barra de formatação ou no painel do bloco.'
+                    : 'Altere o texto e o endereço. A aparência do link é mantida.')
+                : (comoBotao
+                    ? 'O texto abaixo é o que aparece dentro do botão. O endereço é para onde ele leva quem clicar.'
+                    : 'O texto abaixo é o que aparece na página. O endereço é para onde o link leva quem clicar.'),
             input: true,
             input2: true,
             rotulo1: 'Texto exibido',
             rotulo2: 'Endereço (URL)',
             valor: textoInicial || '',
             valor2: urlInicial || 'https://',
-            ok: comoBotao ? 'Inserir botão' : 'Inserir'
+            ok: editando ? 'Salvar' : (comoBotao ? 'Inserir botão' : 'Inserir')
         }).then(function (res) {
             if (!res) return;
             const rotulo = String(res.valor || '').replace(/\s+/g, ' ').trim().slice(0, 300);
             const url = urlSegura(res.valor2);
             if (!url) {
                 if (res.valor2) toast('Endereço inválido. Use http://, https://, mailto:, tel: ou #âncora.', 'erro');
-                pedirLink(el, intervalo, rotulo, res.valor2, comoBotao);
+                pedirLink(el, intervalo, rotulo, res.valor2, comoBotao, ancora);
                 return;
             }
             if (!rotulo) {
                 toast('Informe o texto que vai aparecer no link.', 'erro');
-                pedirLink(el, intervalo, '', res.valor2, comoBotao);
+                pedirLink(el, intervalo, '', res.valor2, comoBotao, ancora);
                 return;
             }
             el.focus();
+            if (editando) {
+                if (!document.body.contains(ancora)) {
+                    toast('O link não está mais disponível. Edite o texto novamente.', 'aviso');
+                    return;
+                }
+                ancora.setAttribute('href', url);
+                ancora.textContent = rotulo;
+                if (ancora.getAttribute('target') === '_blank') ancora.setAttribute('rel', 'noopener noreferrer');
+                const fim = document.createRange();
+                fim.setStartAfter(ancora);
+                fim.collapse(true);
+                const selEdit = window.getSelection();
+                if (selEdit) {
+                    selEdit.removeAllRanges();
+                    selEdit.addRange(fim);
+                }
+                sincronizarCampoAtivo();
+                sincronizarFmtbar();
+                return;
+            }
             let alvo = intervalo;
             if (!alvo) {
                 alvo = document.createRange();
@@ -5745,13 +6089,13 @@ body.apb-lock { overflow: hidden !important; }
                 alvo.collapse(false);
             }
             if (!alvo.collapsed) alvo.deleteContents();
-            const ancora = document.createElement('a');
-            ancora.setAttribute('href', url);
-            if (comoBotao) ancora.setAttribute('class', 'richtext-btn');
-            ancora.textContent = rotulo;
-            alvo.insertNode(ancora);
+            const novaAncora = document.createElement('a');
+            novaAncora.setAttribute('href', url);
+            if (comoBotao) novaAncora.setAttribute('class', 'richtext-btn');
+            novaAncora.textContent = rotulo;
+            alvo.insertNode(novaAncora);
             const depois = document.createRange();
-            depois.setStartAfter(ancora);
+            depois.setStartAfter(novaAncora);
             depois.collapse(true);
             const nova = window.getSelection();
             nova.removeAllRanges();
@@ -5760,16 +6104,39 @@ body.apb-lock { overflow: hidden !important; }
         });
     }
 
+    function editarLinkInline(el, ancora) {
+        if (!el || !ancora || ancora.tagName !== 'A') return;
+        const textoAtual = String(ancora.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+        pedirLink(el, null, textoAtual, ancora.getAttribute('href') || '', ancora.classList.contains('richtext-btn'), ancora);
+    }
+
     function aplicarComando(cmd) {
         const el = campoAtivo;
         if (!el) return;
         el.focus();
         if (cmd === 'h2' || cmd === 'h3' || cmd === 'p') {
             document.execCommand('formatBlock', false, cmd === 'p' ? 'P' : cmd.toUpperCase());
+        } else if (cmd === 'botaoAparencia') {
+            const links = linksNaSelecao(el);
+            const alvo = links.find(function (link) {
+                return link.classList.contains('richtext-btn');
+            }) || el.querySelector('a.richtext-btn[href]');
+            if (!alvo) {
+                toast('Posicione o cursor dentro de um botão do texto para editar a aparência.', 'aviso');
+                return;
+            }
+            salvarSelecaoFmt();
+            abrirAparenciaBotao(el, alvo);
+            return;
         } else if (cmd === 'createLink' || cmd === 'createBotao') {
             const selecaoSalva = window.getSelection();
             const intervalo = selecaoSalva && selecaoSalva.rangeCount ? selecaoSalva.getRangeAt(0).cloneRange() : null;
             const textoSelecionado = intervalo ? String(intervalo.toString() || '').replace(/\s+/g, ' ').trim() : '';
+            const links = linksNaSelecao(el);
+            if (links.length === 1) {
+                editarLinkInline(el, links[0]);
+                return;
+            }
             pedirLink(el, intervalo, textoSelecionado, 'https://', cmd === 'createBotao');
             return;
         } else {
@@ -6641,6 +7008,41 @@ body.apb-lock { overflow: hidden !important; }
             if (sa) { aplicarAcaoSecao(sa.dataset.apbSecAction); return; }
             const ba = e.target.closest('[data-apb-block-action]');
             if (ba) { aplicarAcaoBloco(ba.dataset.apbBlockAction); return; }
+            const el = e.target.closest ? e.target.closest('[data-apb-editar-link]') : null;
+            if (el) {
+                e.preventDefault();
+                const b = blocoAtual();
+                const wrap = b && refs.canvas ? refs.canvas.querySelector('[data-apb-block="' + b.id + '"]') : null;
+                const ancora = wrap ? wrap.querySelector('[contenteditable="true"] a[href]') : null;
+                const campo = ancora && ancora.closest ? ancora.closest('[contenteditable="true"]') : null;
+                if (campo && ancora) {
+                    if (campoAtivo !== campo) {
+                        flushEdicao();
+                        campoAtivo = campo;
+                        antesEdicao = snapshot();
+                    }
+                    campo.focus();
+                    editarLinkInline(campo, ancora);
+                } else {
+                    toast('Não encontrei o link no texto deste bloco. Clique diretamente nele no canvas.', 'aviso');
+                }
+                return;
+            }
+            const btnAparenciaBloco = e.target.closest ? e.target.closest('[data-apb-aparencia-botao]') : null;
+            if (btnAparenciaBloco) {
+                e.preventDefault();
+                const b = blocoAtual();
+                const wrap = b && refs.canvas ? refs.canvas.querySelector('[data-apb-block="' + b.id + '"]') : null;
+                const ancora = wrap ? wrap.querySelector('[contenteditable="true"] a.richtext-btn[href]') : null;
+                const campo = ancora && ancora.closest ? ancora.closest('[contenteditable="true"]') : null;
+                if (campo && ancora) {
+                    campo.focus();
+                    abrirAparenciaBotao(campo, ancora);
+                } else {
+                    toast('Não encontrei o botão no texto deste bloco. Clique diretamente nele no canvas.', 'aviso');
+                }
+                return;
+            }
         });
 
         refs.modalOk.addEventListener('click', function () {
@@ -6650,6 +7052,21 @@ body.apb-lock { overflow: hidden !important; }
         refs.modal.addEventListener('click', function (e) {
             if (e.target === refs.modal) fecharModal(null);
         });
+        if (refs.btnUsarTema) {
+            refs.btnUsarTema.addEventListener('change', sincronizarFormularioAparenciaBotao);
+        }
+        [refs.btnFundo, refs.btnTextoCor, refs.btnFormato, refs.btnTamanho].forEach(function (controle) {
+            if (!controle) return;
+            controle.addEventListener('input', atualizarPreviewAparenciaBotao);
+            controle.addEventListener('change', atualizarPreviewAparenciaBotao);
+        });
+        if (refs.btnOk) refs.btnOk.addEventListener('click', aplicarAparenciaBotao);
+        if (refs.btnCancel) refs.btnCancel.addEventListener('click', fecharAparenciaBotao);
+        if (refs.btnModal) {
+            refs.btnModal.addEventListener('click', function (e) {
+                if (e.target === refs.btnModal) fecharAparenciaBotao();
+            });
+        }
         if (refs.lightboxFechar) refs.lightboxFechar.addEventListener('click', fecharLightbox);
         if (refs.lightbox) {
             refs.lightbox.addEventListener('click', function (e) {
@@ -6812,6 +7229,27 @@ body.apb-lock { overflow: hidden !important; }
             escolherImagem(blkWrap.dataset.apbBlock, true);
             return;
         }
+        const linkRico = t.closest ? t.closest('a[href]') : null;
+        if (linkRico && refs.canvasWrap.contains(linkRico) && !previa) {
+            const campo = linkRico.closest('[contenteditable="true"]');
+            if (campo) {
+                // O clique só posiciona o cursor e seleciona o bloco. A edição do
+                // link/botão fica nos botões do inspetor e na barra de formatação.
+                e.preventDefault();
+                e.stopPropagation();
+                if (campoAtivo !== campo) {
+                    flushEdicao();
+                    campoAtivo = campo;
+                    antesEdicao = snapshot();
+                }
+                const blocoWrap = linkRico.closest('[data-apb-block]');
+                if (blocoWrap && (selecao.tipo !== 'bloco' || selecao.id !== blocoWrap.dataset.apbBlock)) {
+                    selecionar('bloco', blocoWrap.dataset.apbBlock);
+                }
+                if (!campo.dataset.singleLine) mostrarFmtbar(campo);
+                return;
+            }
+        }
         const link = t.closest ? t.closest('a') : null;
         if (link && refs.canvasWrap.contains(link)) {
             if (!previa) {
@@ -6896,17 +7334,19 @@ body.apb-lock { overflow: hidden !important; }
     function aoTeclarGlobal(e) {
         if (!aberto) return;
         const modalAberto = refs.modal && refs.modal.classList.contains('apb-aberto');
+        const aparenciaAberta = refs.btnModal && refs.btnModal.classList.contains('apb-aberto');
         if (e.key === 'Escape') {
             e.preventDefault();
             e.stopPropagation();
             if (modalAberto) { fecharModal(null); return; }
+            if (aparenciaAberta) { fecharAparenciaBotao(); return; }
             if (refs.lightbox && refs.lightbox.classList.contains('apb-aberto')) { fecharLightbox(); return; }
             if (refs.exportMenu.classList.contains('apb-aberto')) { esconderMenuExport(); return; }
             if (previa) { sairDaPrevia(); return; }
             esconderFmtbar();
             return;
         }
-        if (modalAberto) return;
+        if (modalAberto || aparenciaAberta) return;
         const ctrl = e.ctrlKey || e.metaKey;
         const tecla = String(e.key || '').toLowerCase();
         if (ctrl && tecla === 's') {

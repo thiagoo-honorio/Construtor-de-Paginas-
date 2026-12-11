@@ -28,6 +28,11 @@ injeta cada fixture no `localStorage` e valida:
 - fundo personalizado da citação (ligar/desligar, cor e contraste automático);
 - botão com link dentro de texto rico (classe `richtext-btn` preservada na
   citação, no canvas, na prévia e na exportação);
+- botão inline: clique apenas seleciona o bloco (sem abrir modal), e a edição
+  de texto/URL acontece pelo inspetor ou pela barra de formatação, sem perder a classe;
+- aparência do botão inline (`#apbBtnModal`): fundo, cor do texto, formato e
+  tamanho aplicados no canvas e na exportação, além de "Usar o padrão do tema"
+  para limpar os estilos inline e restaurar o contraste automático;
 - menu do site intacto (`apb-site-menu` sem classes ou `style` de aparência,
   `margin-left: 18px` preservado, header exportado sem variáveis);
 - exportação sem `<script>` e com CSP `default-src 'none'`;
